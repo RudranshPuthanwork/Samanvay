@@ -1,3 +1,5 @@
+> **Superseded by `docs/audit-v3.md`.** The "works" verdicts below came from a test that moves agents by hand. A real run does not support them.
+
 # Functional Audit: Spec §17 Walkthrough & Phase 3 Verifications
 
 This audit documents the walk of all ten operational beats of Spec §17 performed by hand against the running system and automated test suite (`tests/test_integration_beats.py`), along with verification of the Phase 2 & Phase 3 requirements.
