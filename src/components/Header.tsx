@@ -40,7 +40,7 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="h-10 border-b border-rule bg-surface px-4 flex items-center justify-between select-none font-sans">
       <div className="flex items-center space-x-3">
-        <span className="font-medium text-ink text-base tracking-tight">SAMANVAY</span>
+        <span className="font-medium text-ink text-base">SAMANVAY</span>
         <span className="text-ink-3 text-xs">समन्वय</span>
         <span className="text-ink-3 text-xs border-l border-rule pl-3 font-mono">
           {scenarioId} · seed {seed}

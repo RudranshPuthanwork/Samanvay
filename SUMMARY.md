@@ -36,7 +36,6 @@
 
 ```
 d:/Samanvay/
-├── .agents/rules/                  # Anti-vibe-coding and architecture rules
 ├── docs/
 │   ├── screens/                    # Captured proof screenshots (1920x1080 & 1366x768)
 │   ├── design-audit.md             # Quantitative compliance audit of design tokens

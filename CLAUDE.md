@@ -25,16 +25,16 @@ End: run the checks that apply to what changed (`pytest -q`, `npm run check:desi
 - Python env: `.\.venv\Scripts\Activate.ps1` (Windows). Python 3.11.
 - Serve locally: `python -m samanvay.cli serve --host 127.0.0.1 --port 8000` (background only)
 - Tests: `pytest -q` ; type check: `mypy samanvay` ; lint: `ruff check . && ruff format --check .`
-- Web: `npm run build` (runs the design gate first), `npm run check:design`, `npm run typecheck`, `npm run lint`
+- Web: `npm run build` (runs the design gate first), `npm run check:design`, `npm run typecheck`. `npm run lint` is not set up yet (session 1.1). `node scripts/slop-check.mjs <file> ...` checks only the named files
 - Evaluation: `python -m samanvay.cli evaluate` writes `registry.jsonl`
-- Log integrity: `python -m samanvay.cli verify-log --log-path <file>`
+- Log integrity: `python -m samanvay.cli verify-log <report.json>` (a saved `/api/report`)
 
 ## Architecture rules that must not break
 
 - `samanvay.core.truth` (TruthWorld) is imported only by `samanvay.sim` and `samanvay.eval`. Planning modules see `BeliefState` only. Enforced by import-linter and a pytest.
 - W1 to W6 import `samanvay.core` and never each other. `samanvay.run` wires them.
 - The safety shield (W5) shares no code with W2 or W4.
-- Explanations come from templates filled from DecisionRecords. No LLM anywhere in the system. Any learned model is written from scratch in NumPy.
+- Explanations come from templates filled from DecisionRecords. No LLM anywhere in the system, and no LLM provider client in any dependency list. Any learned model is written from scratch in NumPy.
 - Decision kinds and message types match the frozen schemas. Changing a schema means a version bump and updated tests.
 - The UI never computes a decision. Every number it shows comes from a server or worker message, or from `registry.jsonl`.
 - Hosted version (Vercel) is static: Pyodide in a Web Worker plus Replay mode. No Python server on Vercel.
@@ -43,8 +43,8 @@ End: run the checks that apply to what changed (`pytest -q`, `npm run check:desi
 
 - No rounded corners, no shadows, no gradients, no blur or glass.
 - No purple, violet, indigo, magenta, and no neon colours. One accent, `attention`, meaning a human is needed.
-- No icon libraries, no emoji, no decorative SVG. Graphics are map symbols drawn in code and data charts.
-- No sidebars, no useless pages, no three-card layouts, no stat-tile rows.
+- No icon libraries (Lucide, Heroicons, Phosphor, Font Awesome, Radix icons), no emoji, no decorative SVG. Graphics are map symbols drawn in code and data charts.
+- No sidebars, no burger menus, no useless pages, no three-card layouts, no stat-tile rows.
 - Every visible word is a spec term, a unit, a number, an identifier, or template output. No marketing words.
 - Sentence case. No uppercase labels, no wide letter-spacing. Plex Mono only for numbers and identifiers.
 - Motion only where it encodes state. Respect reduced motion.

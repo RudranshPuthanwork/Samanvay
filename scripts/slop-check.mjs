@@ -154,8 +154,9 @@ function addViolation(file, lineNum, rule, snippet) {
   violations.push({ file: relFile, lineNum, rule, snippet: snippet.trim() });
 }
 
-// 1. Scan src/** and index.html
-const allFilesToScan = [
+// 1. Scan the files named on the command line, or src/** and index.html if none are named.
+const fileArgs = process.argv.slice(2).map((f) => path.resolve(rootDir, f));
+const allFilesToScan = fileArgs.length > 0 ? fileArgs : [
   path.join(rootDir, 'index.html'),
   ...collectFiles(path.join(rootDir, 'src'), ['.ts', '.tsx', '.js', '.jsx', '.css', '.html']),
 ];
@@ -220,18 +221,20 @@ for (const file of allFilesToScan) {
     }
 
     // Check uppercase text transform / wide tracking (Spec §6.7 & Section B3)
-    if (cleanLine.includes('text-transform: uppercase') || /\buppercase\b/.test(cleanLine)) {
+    if (/\buppercase\b/i.test(cleanLine)) {
       addViolation(file, lineNum, 'Banned uppercase (use sentence case for section labels)', line);
     }
-    if (/\btracking-wider\b|\btracking-widest\b/.test(cleanLine)) {
-      addViolation(file, lineNum, 'Banned wide tracking (letter-spacing must be 0 to 0.01em)', line);
+    // Every named Tailwind tracking utility except tracking-normal sits outside 0 to 0.01em.
+    if (/\btracking-(?!normal\b)[\w[\].-]+/.test(cleanLine)) {
+      addViolation(file, lineNum, 'Banned tracking utility (letter-spacing must be 0 to 0.01em)', line);
     }
-    const lsMatch = cleanLine.match(/letter-spacing:\s*([0-9.]+)(em|px)/);
-    if (lsMatch) {
+    // Both the CSS property and the inline-style form (letterSpacing: "0.1em").
+    const lsPattern = /letter-?spacing["']?\s*:\s*["'`]?(-?[0-9.]+)(em|rem|px)?/gi;
+    for (const lsMatch of cleanLine.matchAll(lsPattern)) {
       const val = parseFloat(lsMatch[1]);
-      const unit = lsMatch[2];
-      if ((unit === 'em' && val > 0.01) || (unit === 'px' && val > 0.16)) {
-        addViolation(file, lineNum, 'Banned letter-spacing above 0.01em', line);
+      const em = (lsMatch[2] || 'px') === 'px' ? val / 16 : val;
+      if (em < 0 || em > 0.01) {
+        addViolation(file, lineNum, 'Banned letter-spacing outside 0 to 0.01em', line);
       }
     }
 

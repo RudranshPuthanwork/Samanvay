@@ -48,7 +48,7 @@ try {
 if (!filePath) process.exit(0);
 
 const rel = path.relative(projectDir, path.resolve(projectDir, filePath));
-if (rel.startsWith("..") || rel.includes("node_modules")) process.exit(0);
+if (rel.startsWith("..") || path.isAbsolute(rel) || rel.includes("node_modules")) process.exit(0);
 
 const failures = [];
 

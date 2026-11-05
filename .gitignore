@@ -44,6 +44,7 @@ dist/
 
 # Local cache & logs
 cache/
+logs/
 *.log
 *.sqlite
 *.db
@@ -63,5 +64,9 @@ cache/
 .DS_Store
 Thumbs.db
 
-# Agent & AI artifacts
-.agents/
+# Large binaries and recordings: keep out of git and host them (docs/PLAN.md section 3).
+# git cannot filter by size, so recorded runs go in these paths or use this suffix.
+*.pmtiles
+runs/
+recordings/
+*.replay.jsonl

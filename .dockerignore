@@ -6,7 +6,6 @@ __pycache__
 .hypothesis
 .git
 .gitignore
-.agents
 dist
 cache
 *.log

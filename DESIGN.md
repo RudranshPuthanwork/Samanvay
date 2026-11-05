@@ -373,6 +373,10 @@ checks the machine-readable subset; the rest are enforced by code review.
 - Pulsing green "Live" dots, "New" pills, "Beta" badges, status pills
 - Wide-tracked uppercase eyebrow labels
 - Icon glyphs inside tinted squares; emoji as bullets
+- Icon libraries of any kind (Lucide, Heroicons, Phosphor, Font Awesome, Radix
+  icons, Tabler, react-icons)
+- Burger menus
+- `animate-pulse`, `animate-bounce`, `animate-ping`
 - Centred hero with headline, subhead and two buttons
 - "Trusted by" logo rows, testimonials, pricing, footer with fake links
 - Dashboard cliches: sidebar with Home/Analytics/Settings, top bar with
@@ -385,4 +389,5 @@ checks the machine-readable subset; the rest are enforced by code review.
 - Fade-up on scroll, staggered entrance, hover scale, skeleton shimmer
 - Toast notifications for log events
 - Tutorial comments, TODO, console.log, utils2, magic numbers, unused imports
+- LLM references in the UI, and LLM provider clients in any dependency list
 - Scaffold residue: Vite logo, vite.svg, "Vite + React", counter, default README
