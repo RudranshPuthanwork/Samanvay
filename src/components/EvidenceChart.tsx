@@ -1,4 +1,5 @@
 import type { Comparison } from "../lib/evidence";
+import { signed } from "../lib/format";
 
 const W = 760;
 const ROW = 22;
@@ -9,8 +10,6 @@ export interface ComparisonGroup {
   name: string;
   rows: Comparison[];
 }
-
-const signed = (value: number) => `${value < 0 ? "−" : "+"}${Math.abs(value).toFixed(2)}`;
 
 /** Mean paired difference with its 95 % interval, one row per comparison. Right of zero, SAMANVAY is ahead. */
 export function EvidenceChart({ groups, label }: { groups: ComparisonGroup[]; label: string }) {

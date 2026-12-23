@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useEvidence } from "../lib/evidence";
+import { signed } from "../lib/format";
 import { AuctionChart } from "./AuctionChart";
 import { DecisionsChart } from "./DecisionsChart";
 import { FuturesChart } from "./FuturesChart";
@@ -55,6 +56,7 @@ function Results() {
   const { evidence } = loaded;
   const set = evidence.targets.filter((t) => t.met !== null);
   const missed = set.filter((t) => t.met === false);
+  const plain = evidence.losses.find((r) => r.planner === "B2");
   return (
     <>
       <p>
@@ -75,6 +77,15 @@ function Results() {
         </ul>
       )}
       <ResultsFigure evidence={evidence} />
+      {plain && (
+        <p>
+          Foresight adds little aid. What it changes is the losses. Without it, the same auction lost{" "}
+          <span className="figure">{plain.theirs.toFixed(2)}</span> agents per mission, and SAMANVAY&apos;s average
+          differs from that by <span className="figure">{signed(plain.mean)}</span>, with an interval from{" "}
+          <span className="figure">{signed(plain.low)}</span> to <span className="figure">{signed(plain.high)}</span>.
+          This was noticed after the runs, so it is a finding to test again.
+        </p>
+      )}
       <p>
         The four rivals are simple but not foolish. The first sends the nearest free agent and never looks back. The
         second does the same and plans again after every change. The third is SAMANVAY&apos;s own auction with Foresight

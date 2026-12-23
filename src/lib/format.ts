@@ -55,3 +55,6 @@ export const TAG_COLOUR: Record<Classification, string> = {
   POLICY: "text-policy",
   SAFETY: "text-safety",
 };
+
+/** With its sign and a real minus. */
+export const signed = (value: number) => `${value < 0 ? "−" : "+"}${Math.abs(value).toFixed(2)}`;

@@ -23,7 +23,8 @@ async function boot(): Promise<Session> {
 
 let session: Session | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
-let due = 0;
+const MAX_LAG_MS = 1000; // Time lost to a slow forecast is made up for, up to this much
+let last = 0; // When the latest step was due
 
 const tellAll = (text: string) => {
   if (text !== "[]") post({ kind: "messages", text });
@@ -33,12 +34,17 @@ const tellAll = (text: string) => {
 function schedule() {
   clearTimeout(timer);
   const pace = 1000 * (session?.pace() ?? 0);
-  if (pace === 0) return;
-  due = Math.max(performance.now(), due + pace);
+  const now = performance.now();
+  if (pace === 0) {
+    last = now;
+    return;
+  }
+  const due = Math.max(now - MAX_LAG_MS, last + pace);
   timer = setTimeout(() => {
+    last = due;
     if (session) tellAll(session.step());
     schedule();
-  }, due - performance.now());
+  }, due - now);
 }
 
 self.onmessage = ({ data }: MessageEvent<ToWorker>) => {

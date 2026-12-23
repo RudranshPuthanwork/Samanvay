@@ -33,7 +33,7 @@
   let high = calc.max(0.5, ..rows.map(r => r.high))
   let span = high - low
   let x(v) = margin + (v - low + 0.03 * span) / (1.06 * span) * (w - margin - figures)
-  let step = (0.25, 0.5, 1, 2, 5).find(s => span / s <= 7)
+  let step = (0.25, 0.5, 1, 2, 5).find(s => span / s <= 4.5)
   if step == none { step = 10 }
   let height = row * (rows.len() + groups.len()) + 24pt
   block(width: w, height: height, {
@@ -43,7 +43,7 @@
       let at = x(i * step)
       place(line(start: (at, 0pt), end: (at, height - 24pt), stroke: 0.4pt + if i == 0 { soft } else { faint }))
       place(dx: at - 15pt, dy: height - 21pt, box(width: 30pt, align(center, text(fill: soft, if i == 0 { "0" } else {
-        signed(i * step, digits: if step < 1 { 2 } else { 0 })
+        signed(i * step, digits: if step == 0.25 { 2 } else if step < 1 { 1 } else { 0 })
       }))))
     }
     let y = 0pt

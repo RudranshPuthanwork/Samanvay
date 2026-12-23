@@ -23,6 +23,7 @@ from samanvay.run.runlog import write_log
 
 logger = logging.getLogger(__name__)
 CLIENT_BACKLOG = 400  # A console this far behind is dropped and has to reconnect
+MAX_LAG_S = 1.0  # Time lost to a slow forecast is made up for, up to this much
 
 
 class Client:
@@ -79,12 +80,13 @@ class Session:
 
     async def run(self) -> None:
         """Advance the mission at the chosen speed until cancelled."""
+        due = time.monotonic()
         while True:
             if not self.engine.running:
                 self.wake.clear()
                 await self.wake.wait()
+                due = time.monotonic()
                 continue
-            started = time.monotonic()
             try:
                 await self.advance()
             except Exception:
@@ -92,7 +94,8 @@ class Session:
                 self.engine.paused = True
                 problem = ErrorPayload(message="The mission stopped on an error. See the server log.")
                 self.broadcast([ErrorMessage(payload=problem), self.engine.state()])
-            await asyncio.sleep(max(0.0, 1.0 / self.engine.pace - (time.monotonic() - started)))
+            due = max(due + 1.0 / self.engine.pace, time.monotonic() - MAX_LAG_S)
+            await asyncio.sleep(max(0.0, due - time.monotonic()))
 
     def _save(self, mission: Mission) -> str | None:
         """Write the signed log of a finished mission."""

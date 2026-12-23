@@ -1,6 +1,6 @@
 # SAMANVAY: what is left for you
 
-Milestones 0 to 7 are built. This file lists only the steps that need your computer, your accounts or your judgement. The first four take about an hour. The Claude Code prompts are there for when something fails. The old session prompts are in git history.
+Milestones 0 to 7 are built. This file lists only the steps that need your computer, your accounts or your judgement. The tests, a full mission and both builds have already passed on your laptop. The first four steps take about an hour. The Claude Code prompts are there for when something fails. The old session prompts are in git history.
 
 ## 1. Run it (15 minutes, by hand)
 
@@ -17,14 +17,14 @@ python -m samanvay doctor
 python -m samanvay serve
 ```
 
-`git status` should name the branch and say the working tree is clean. If it does not, stop and ask. `doctor` should pass 4 of 4. Then open `http://127.0.0.1:8000`.
+The packages are already installed there, so `pip` and `npm` finish quickly. `git status` should name the branch and say the working tree is clean. If it does not, stop and ask. `doctor` should pass 4 of 4. Then open `http://127.0.0.1:8000`.
 
 ## 2. Look at it (20 minutes, by hand)
 
 - Walk through a mission: Brief, Walk through a mission, all ten steps.
 - Vile Parle West, seed 5: start it and wait for the question at about 02:29. Mark each plan. The routes and the red crosses on the map should change with it.
 - Compare: choose a rival on the Brief stage, load, start.
-- Move the 3D map around while a mission runs at 5×. It should feel smooth. If it does not, use prompt A.
+- Move the 3D map around while a mission runs at 5×. With the camera at rest it ran at 60 frames a second on your laptop. If moving it stutters, use prompt A.
 - `npm run build:site`, then `npm run site`, then `http://127.0.0.1:4173` and `http://127.0.0.1:4173/case-study/`.
 
 **Prompt A (Sonnet), if something looks wrong or fails on Windows**

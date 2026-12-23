@@ -34,6 +34,12 @@ def section(evidence: dict[str, Any]) -> str:
     for family in evidence["families"]:
         cells = [f"{signed(r['mean'])} [{signed(r['low'])}, {signed(r['high'])}]" for r in family["against"]]
         lines.append(f"| {family['name']} | " + " | ".join(cells) + " |")
+    b2 = next(r for r in evidence["losses"] if r["planner"] == "B2")
+    lines += [
+        "",
+        f"Agents lost per mission, minus the auction without forecasts: {signed(b2['mean'])} "
+        f"[{signed(b2['low'])}, {signed(b2['high'])}]. This comparison was made after the runs and was not a target.",
+    ]
     lines += ["", "Targets:", "", "| Measure | Target | Result | Met |", "|---|---|---|---|"]
     lines += [f"| {t['measure']} | {t['target']} | {t['result']} | {'yes' if t['met'] else '**no**'} |" for t in judged]
     return "\n".join(lines)

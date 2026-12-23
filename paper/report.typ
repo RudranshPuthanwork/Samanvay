@@ -12,6 +12,7 @@
 #let set-targets = evidence.targets.filter(t => t.met != none)
 #let missed = set-targets.filter(t => not t.met)
 #let samanvay = evidence.asking.find(r => r.planner == "S")
+#let loss(planner) = evidence.losses.find(r => r.planner == planner)
 #let timing(part, size) = bench.rows.find(r => r.part == part and r.size.contains(size))
 #let ci(r) = [#signed(r.mean) [#signed(r.low), #signed(r.high)]]
 
@@ -40,7 +41,7 @@
     #set align(left)
     #set par(first-line-indent: 0em)
     #text(size: 9pt)[
-      *Abstract.* A team of rescue robots needs many decisions a minute, more than a person can take. Some of them, though, trade the safety of a robot against help for a person, and no computation settles that. SAMANVAY is a planner that sorts its own decisions. It builds a few candidate plans by auction, plays each through the same 64 simulated futures, and compares them on expected aid, on the risk of losing an agent and on the risk of missing a promised rescue. A plan that is credibly better on one count and no worse on the others is adopted without asking. When two plans are each credibly better on a different count, the commander is asked. We fixed twelve measures and froze the planner before running #thousands(evidence.missions) simulated missions against four other planners. #(set-targets.len() - missed.len()) of #set-targets.len() targets were met. SAMANVAY delivers more aid than planners that send the nearest agent in every kind of disaster tested. Against its own auction without forecasts, and against a routing optimiser, the differences are small. We report every target missed. Everything here is simulation.
+      *Abstract.* A team of rescue robots needs many decisions a minute, more than a person can take. Some of them, though, trade the safety of a robot against help for a person, and no computation settles that. SAMANVAY is a planner that sorts its own decisions. It builds a few candidate plans by auction, plays each through the same 64 simulated futures, and compares them on expected aid, on the risk of losing an agent and on the risk of missing a promised rescue. A plan that is credibly better on one count and no worse on the others is adopted without asking. When two plans are each credibly better on a different count, the commander is asked. We fixed twelve measures and froze the planner before running #thousands(evidence.missions) simulated missions against four other planners. #(set-targets.len() - missed.len()) of #set-targets.len() targets were met. SAMANVAY delivers more aid than planners that send the nearest agent in every kind of disaster tested. Against its own auction without forecasts, and against a routing optimiser, the differences in aid are small, but it loses fewer agents. We report every target missed. Everything here is simulation.
     ]
   ]
 ]
@@ -236,7 +237,7 @@ Three imagined commanders would give up 0.05, 0.02 or 0.005 aid to avoid one poi
 
 @forest shows the differences. Against both nearest-agent planners SAMANVAY is ahead in all four families. In the urban earthquake the difference to B1 is #ci(against("F1", "B1")).
 
-Against B2 and B3 the picture is much closer. In the same family the difference is #ci(against("F1", "B2")) to our own auction without forecasts and #ci(against("F1", "B3")) to the routing optimiser. Most of the gain in aid therefore comes from allocating well, and little of it from forecasting. Foresight and the questions have to be justified by what they do for risk and control, and not by aid. #if evidence.behind.len() > 0 [On average another planner did better in #evidence.behind.len() of the comparisons in this report: #evidence.behind.map(b => [#b.name in "#b.where" (#signed(b.mean))]).join(", ").]
+Against B2 and B3 the picture is much closer. In the same family the difference is #ci(against("F1", "B2")) to our own auction without forecasts and #ci(against("F1", "B3")) to the routing optimiser. Most of the gain in aid therefore comes from allocating well, and little of it from forecasting. What Foresight and the questions do for risk is shown in @safety. #if evidence.behind.len() > 0 [On average another planner did better in #evidence.behind.len() of the comparisons in this report: #evidence.behind.map(b => [#b.name in "#b.where" (#signed(b.mean))]).join(", ").]
 
 #figure(
   table(
@@ -268,9 +269,13 @@ Against B2 and B3 the picture is much closer. In the same family the difference 
 
 @tests adds the number of single missions won and lost. Even where the average difference is clear, the other planner wins some missions.
 
-== Safety and steadiness
+== Safety and steadiness <safety>
 
-The target of no agent lost was missed: #target(4).result. @profiles gives the rates for every planner. #if recheck.missions > 0 [To see how agents are lost, we repeated each mission in which SAMANVAY lost one. This was not part of the preregistered measures. Of these losses, #recheck.losses.at("smoke", default: 0) were in smoke and #recheck.losses.at("battery", default: 0) from an empty battery. ]The shield refuses smoke of half density or more. Thinner smoke is allowed, carries a small risk, and is what the planner weighs against aid. SAMANVAY moves #fixed(family("F1").profiles.find(p => p.planner == "S").churn) tasks per agent in ten minutes in the earthquake, against #fixed(family("F1").profiles.find(p => p.planner == "B1").churn) for B1 and #fixed(family("F1").profiles.find(p => p.planner == "B3").churn) for B3. A plan that changes less is easier for people on the ground to follow.
+The target of no agent lost was missed: #target(4).result. @profiles gives the rates for every planner. #if recheck.missions > 0 [To see how agents are lost, we repeated each mission in which SAMANVAY lost one. This was not part of the preregistered measures. Of these losses, #recheck.losses.at("smoke", default: 0) were in smoke and #recheck.losses.at("battery", default: 0) from an empty battery. ]
+
+Over all #loss("B2").n pairs, the difference in agents lost per mission is #ci(loss("B2")) to the auction without forecasts, which loses #fixed(loss("B2").theirs), and #ci(loss("B3")) to the routing optimiser. We looked at this comparison after the runs, so it is a finding to test again and not a confirmed one.
+
+The shield refuses smoke of half density or more. Thinner smoke is allowed, carries a small risk, and is what the planner weighs against aid. SAMANVAY moves #fixed(family("F1").profiles.find(p => p.planner == "S").churn) tasks per agent in ten minutes in the earthquake, against #fixed(family("F1").profiles.find(p => p.planner == "B1").churn) for B1 and #fixed(family("F1").profiles.find(p => p.planner == "B3").churn) for B3. A plan that changes less is easier for people on the ground to follow.
 
 == Asking
 
@@ -319,7 +324,7 @@ The number needs care. "Worth asking" is judged by three formulas and from the s
 
 @speed lists the time of each part. A forecast of #timing("Foresight", ", 64").size takes #fixed(timing("Foresight", ", 64").median_ms, digits: 0) ms and grows roughly in line with the number of futures. The auction grows faster than the number of tasks, since every round offers every open task to every agent. At #timing("Auction", "40 tasks").size it takes #fixed(timing("Auction", "40 tasks").median_ms, digits: 0) ms, so a team several times larger would need the cheaper updates that are left out here.
 
-The same Python code also runs in a web browser through WebAssembly. Over 600 s of one mission, the browser and the native program made the same decisions with the same hashes.
+The same Python code also runs in a web browser through WebAssembly. Over 600 s of one mission, the browser and the native program made the same decisions with the same hashes. A full mission gave the same last hash on Linux and on a Windows laptop.
 
 = Limitations
 
@@ -337,7 +342,7 @@ The same Python code also runs in a web browser through WebAssembly. Over 600 s 
 
 = Future work
 
-Two changes follow directly from the results. The rule should gain a fourth answer, "cannot tell", for the silent band. And because forecasts add little aid over the plain auction, it is worth testing whether they are needed at every event, or only when risk is in play. Beyond that, a study with real commanders matters more than any further simulation.
+Two changes follow directly from the results. The rule should gain a fourth answer, "cannot tell", for the silent band. And because forecasts add little aid over the plain auction, while fewer agents are lost with them, it is worth testing whether they are needed at every event, or only when risk is in play. Beyond that, a study with real commanders matters more than any further simulation.
 
 = Reproducing this report
 

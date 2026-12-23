@@ -53,6 +53,8 @@ export interface Evidence {
   stress: { id: string; name: string; esa: number; agents_lost: number; against: Comparison[] }[];
   crawler: { missions: number; esa: number; agents_lost: number; against: Comparison[] } | null;
   behind: (Comparison & { where: string })[];
+  /** Agents lost, minus the rival's, over all disasters. Looked at afterwards, not preregistered. */
+  losses: (Comparison & { theirs: number })[];
 }
 
 export type LoadedEvidence = { evidence: Evidence } | { failure: string } | null;

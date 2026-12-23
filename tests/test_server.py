@@ -1,5 +1,6 @@
 """The console protocol and the HTTP routes."""
 
+import asyncio
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -9,7 +10,9 @@ from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketTestSession
 from starlette.websockets import WebSocketDisconnect
 
+from samanvay.run.engine import Engine
 from samanvay.server.app import create_app
+from samanvay.server.session import Session
 
 OBJECTIVE = "Assess the whole area, then search sectors B and C, deliver medkits to anyone found"
 
@@ -133,3 +136,25 @@ def test_a_late_console_is_brought_up_to_date(client: TestClient) -> None:
             first = late.receive_json()
             assert first["type"] == "SNAPSHOT"
             assert _until(late, "ESCALATION")["payload"] is None
+
+
+def test_a_slow_step_does_not_slow_the_mission_clock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def steps_in(seconds: float) -> int:
+        session = Session("F1", 42, "practice", tmp_path / "runs", tmp_path / "k.pem")
+        count = 0
+
+        async def advance() -> None:
+            nonlocal count
+            count += 1
+            if count == 1:
+                await asyncio.sleep(0.5)
+
+        monkeypatch.setattr(Engine, "running", True)
+        monkeypatch.setattr(session, "advance", advance)
+        session.engine.speed = 20.0
+        clock = asyncio.create_task(session.run())
+        await asyncio.sleep(seconds)
+        clock.cancel()
+        return count
+
+    assert asyncio.run(steps_in(1.0)) >= 15  # 20 are due; without catching up it would be about 11

@@ -1,5 +1,5 @@
 import { useEvidence } from "../lib/evidence";
-import { percent } from "../lib/format";
+import { percent, signed } from "../lib/format";
 import { EvidenceChart } from "./EvidenceChart";
 
 const share = (value: number | null, digits = 0) =>
@@ -176,6 +176,36 @@ export function ResultsView() {
         <How>
           The simulator changes one thing and nobody tells the planners. Earthquake missions on 50 unseen seeds for each
           change, and 50 industrial fires for the crawler.
+        </How>
+      </section>
+
+      <section>
+        <h2 className="text-base font-medium">Agents lost</h2>
+        <table className="table mt-1 w-full max-w-[720px] text-sm">
+          <thead>
+            <tr>
+              <th>Against</th>
+              <th className="text-right">Their losses per mission</th>
+              <th className="text-right">SAMANVAY minus theirs</th>
+              <th className="text-right">95 % interval</th>
+            </tr>
+          </thead>
+          <tbody>
+            {evidence.losses.map((row) => (
+              <tr key={row.planner}>
+                <td>{row.name}</td>
+                <td className="figure text-right">{row.theirs.toFixed(2)}</td>
+                <td className="figure text-right">{signed(row.mean)}</td>
+                <td className="figure text-right">
+                  {signed(row.low)} to {signed(row.high)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <How>
+          All disasters together, paired by seed. This comparison was made after the runs and is not one of the targets,
+          so treat it as something to test again.
         </How>
       </section>
 

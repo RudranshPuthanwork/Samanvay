@@ -47,6 +47,12 @@ def _shown(planner: str, result: Paired) -> dict[str, Any]:
     }
 
 
+def _lost(planner: str, result: Paired, theirs: float) -> dict[str, Any]:
+    """Two digits, so that every page that shows a small number rounds it the same way."""
+    shown = {"mean": round(result.mean, 2), "low": round(result.low, 2), "high": round(result.high, 2)}
+    return {**_shown(planner, result), **shown, "theirs": round(theirs, 2)}
+
+
 def _mean(rows: Rows, metric: str) -> float:
     values = [r[metric] for r in rows.values() if metric in r]
     return float(np.mean(values)) if values else float("nan")
@@ -221,7 +227,14 @@ def summarise(registry: Path) -> dict[str, Any]:
         )
     crawler = data.get(("crawler", "F3", "S"), {})
     pairs = {p: _paired(crawler, data.get(("crawler", "F3", p), {}), "esa") for p in ("B2", "B3")}
-    compared: list[dict[str, Any]] = [*families, *stress]
+    swapped = [_shown(p, r) for p, r in pairs.items() if r is not None]
+    compared: list[dict[str, Any]] = [
+        *families,
+        *stress,
+        {"name": "One scout swapped for a crawler", "against": swapped},
+    ]
+    every = {p: _pool(data, p, list(HELD_OUT)) for p in ("S", *BASELINES)}
+    losses = {p: _paired(every["S"], every[p], "agents_lost") for p in BASELINES}
     behind = [{"where": f["name"], **row} for f in compared for row in f["against"] if row["mean"] < 0]
     return {
         "missions": len(lines),
@@ -243,9 +256,11 @@ def summarise(registry: Path) -> dict[str, Any]:
             "missions": len(crawler),
             "esa": round(_mean(crawler, "esa"), 2),
             "agents_lost": round(_mean(crawler, "agents_lost"), 3),
-            "against": [_shown(p, r) for p, r in pairs.items() if r is not None],
+            "against": swapped,
         },
         "behind": behind,
+        # Agents lost, all families together. Not one of the preregistered comparisons.
+        "losses": [_lost(p, r, _mean(every[p], "agents_lost")) for p, r in losses.items() if r is not None],
     }
 
 

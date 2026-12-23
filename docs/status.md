@@ -18,13 +18,14 @@ Updated 23 December 2026, on branch `feat/m0-honest-mission`.
 - Technical report built from the registry
 - Import rules, strict typing, lint, design gate, 9 browser tests with accessibility checks
 
+- Windows: all Python and console tests, `doctor`, a full mission with replay, and both builds on the owner's laptop. A full mission in Bandra (seed 7) ends in the same decision hash there and on Linux
+- Frame rate on that laptop (Intel Iris Xe, 1920 × 1080, all layers, 5×): 59.9 a second on average and 59 at worst over 20 s, with the camera at rest. The screen runs at 60
+
 ## Built and untested
 
-- Windows (everything ran on Linux; the code avoids Linux-only calls)
-- Frame rate on a real graphics card (only software rendering was used)
 - `Dockerfile` and `compose.yaml` (no Docker available)
 - The GitHub Actions workflow (each command passes locally, the workflow has never run)
-- Vercel, including range requests for the city map file, and the download of the browser runtime from the Pyodide CDN
+- Vercel, including range requests for the city map file
 - Screen reader use (the automatic checks pass, nobody has listened to it)
 
 ## Partial
