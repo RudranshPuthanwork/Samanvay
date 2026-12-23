@@ -1,234 +1,211 @@
-"""Scenario generator (W0 Scenario Lab, Spec §6.1).
+"""Scenario generator (W0 Scenario Lab, Spec 6.1).
 
-Produces reproducible disaster scenarios with exact ground truth (TruthWorld)
-and ScenarioManifest for families F1 (urban quake) and F4 (night, degraded comms).
+Builds a reproducible disaster: the public manifest and the hidden ground truth. Only
+family F1 (urban quake) exists. F2 to F4 are planned for milestone M5, and asking for
+them is an error rather than a relabelled F1.
 """
 
 import math
+
 import numpy as np
 
-from samanvay.core.constants import BASE_COORDINATES, BASE_STAGING_PADS, GRID_HEIGHT, GRID_WIDTH
+from samanvay.core.constants import (
+    AFTERSHOCK_MEAN_INTERVAL_S,
+    AGENT_FAULT_PER_MIN,
+    BASE_COORDINATES,
+    BASE_STAGING_PADS,
+    COLLAPSE_I50,
+    COLLAPSE_K,
+    DAMAGED_INTENSITY,
+    GRID_HEIGHT,
+    GRID_WIDTH,
+    LINK_DROP_DURATION_S,
+    LINK_DROP_MEAN_INTERVAL_S,
+    MAX_SURVIVORS,
+    MISSION_DURATION_S,
+    QUAKE_DECAY_CELLS,
+    QUAKE_NOISE_SIGMA,
+    RUBBLE_SPILL_P,
+    SURVIVOR_WEIGHTS,
+    SURVIVORS_PER_COLLAPSE,
+    URGENCY_PRIOR,
+)
 from samanvay.core.models import (
+    EventType,
     MapManifest,
     PlumeManifest,
     QuakeManifest,
     ScenarioManifest,
     ScheduledEventManifest,
     SurvivorManifest,
-    EventType,
 )
+from samanvay.core.registry import STANDARD_AGENT_TYPES
 from samanvay.core.truth import AgentTruth, SurvivorTruth, TruthWorld
 
+BUILT_FAMILIES = ("F1",)
 
-def generate_scenario(
-    family: str = "F1",
-    seed: int = 42,
-    scenario_id: str | None = None,
-) -> tuple[ScenarioManifest, TruthWorld]:
-    """Generate synthetic scenario and exact ground-truth world state."""
-    rng = np.random.default_rng(seed)
-    scen_id = scenario_id or f"{family}_s{seed:04d}"
+# Fixed altitude bands (Spec 6.3.5): relay 4, scouts 2 and 3, cargo 1.
+ROSTER: dict[str, tuple[str, int]] = {
+    "scout-1": ("scout_drone", 3),
+    "scout-2": ("scout_drone", 2),
+    "cargo-1": ("cargo_drone", 1),
+    "rover-1": ("ground_rover", 0),
+    "relay-1": ("relay_drone", 4),
+}
 
-    # 1. Base terrain map (64 wide x 48 high)
-    # Terrain classes: "road", "open", "building", "rubble", "water", "base"
-    base_terrain: list[list[str]] = [["open" for _ in range(GRID_WIDTH)] for _ in range(GRID_HEIGHT)]
 
-    # Roads on a regular grid: every 8 cells
+def synthetic_terrain() -> list[list[str]]:
+    """Street grid with a block of buildings in each square, and the base in the corner."""
+    terrain = [["open"] * GRID_WIDTH for _ in range(GRID_HEIGHT)]
     for y in range(GRID_HEIGHT):
         for x in range(GRID_WIDTH):
             if x % 8 == 0 or y % 8 == 0:
-                base_terrain[y][x] = "road"
+                terrain[y][x] = "road"
+            elif 2 <= x % 8 <= 5 and 2 <= y % 8 <= 5 and not (x < 8 and y < 8):
+                terrain[y][x] = "building"
+    terrain[BASE_COORDINATES[1]][BASE_COORDINATES[0]] = "base"
+    return terrain
 
-    # Fill some blocks with buildings (avoiding perimeter and base)
-    for y in range(GRID_HEIGHT):
-        for x in range(GRID_WIDTH):
-            if base_terrain[y][x] == "open":
-                bx, by = x % 8, y % 8
-                # Center of block is building
-                if 2 <= bx <= 5 and 2 <= by <= 5:
-                    if not (x < 8 and y < 8):  # Leave room around base
-                        base_terrain[y][x] = "building"
 
-    # Base station at (2, 2)
-    bx, by = BASE_COORDINATES
-    base_terrain[by][bx] = "base"
+def _poisson_times(rng: np.random.Generator, mean_interval: float, horizon: float) -> list[float]:
+    times: list[float] = []
+    t = float(rng.exponential(mean_interval))
+    while t < horizon:
+        times.append(round(t, 1))
+        t += float(rng.exponential(mean_interval))
+    return times
 
-    # Copy to realized terrain
-    realized_terrain = [row[:] for row in base_terrain]
 
-    # 2. Quake intensity field
+def _stochastic_events(rng: np.random.Generator, buildings: list[tuple[int, int]]) -> list[ScheduledEventManifest]:
+    """Draw every random disruption up front, so all policies on a seed face the same ones."""
+    events: list[ScheduledEventManifest] = []
+    for t in _poisson_times(rng, AFTERSHOCK_MEAN_INTERVAL_S, MISSION_DURATION_S):
+        centre = buildings[int(rng.integers(len(buildings)))]
+        events.append(ScheduledEventManifest(t=t, type=EventType.AFTERSHOCK, params={"cell": centre}))
+    for agent_id in ROSTER:
+        for t in _poisson_times(rng, LINK_DROP_MEAN_INTERVAL_S, MISSION_DURATION_S):
+            duration = round(float(rng.uniform(*LINK_DROP_DURATION_S)), 1)
+            events.append(
+                ScheduledEventManifest(
+                    t=t, type=EventType.COMMS_LOSS, params={"agent_id": agent_id, "duration_s": duration}
+                )
+            )
+        for t in _poisson_times(rng, 60.0 / AGENT_FAULT_PER_MIN, MISSION_DURATION_S)[:1]:
+            events.append(ScheduledEventManifest(t=t, type=EventType.AGENT_FAILURE, params={"agent_id": agent_id}))
+    return sorted(events, key=lambda e: (e.t, e.type.value))
+
+
+def generate_scenario(
+    family: str = "F1", seed: int = 42, scenario_id: str | None = None
+) -> tuple[ScenarioManifest, TruthWorld]:
+    """Generate the manifest and the ground truth for a seed."""
+    if family not in BUILT_FAMILIES:
+        raise ValueError(f"Scenario family {family} is not built yet. Available: {', '.join(BUILT_FAMILIES)}")
+    # Separate streams, so changing one part of the generator leaves the others alone.
+    quake_rng, survivor_rng, event_rng = (np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(3))
+    base_terrain = synthetic_terrain()
+    realized = [row[:] for row in base_terrain]
+    kinds = np.array(base_terrain)
+
     epicentre = (12, 38)
-    decay_lambda = 28.0
-    intensity_field = np.zeros((GRID_HEIGHT, GRID_WIDTH), dtype=np.float32)
+    ys, xs = np.mgrid[0:GRID_HEIGHT, 0:GRID_WIDTH]
+    intensity = np.exp(-np.hypot(xs - epicentre[0], ys - epicentre[1]) / QUAKE_DECAY_CELLS)
+    intensity = np.clip(intensity + quake_rng.normal(0.0, QUAKE_NOISE_SIGMA, size=intensity.shape), 0.0, None)
 
-    for y in range(GRID_HEIGHT):
-        for x in range(GRID_WIDTH):
-            d = math.hypot(x - epicentre[0], y - epicentre[1])
-            noise = rng.normal(0.0, 0.05)
-            intensity = 1.0 * math.exp(-d / decay_lambda) + noise
-            intensity_field[y, x] = max(0.0, float(intensity))
-
-    # 3. Building collapse and road rubble
-    collapsed_buildings: set[tuple[int, int]] = set()
-    rubble_cells: set[tuple[int, int]] = set()
-
-    for y in range(GRID_HEIGHT):
-        for x in range(GRID_WIDTH):
-            if base_terrain[y][x] == "building":
-                # Collapse probability sigmoid on intensity
-                p_collapse = 1.0 / (1.0 + math.exp(-10.0 * (intensity_field[y, x] - 0.45)))
-                if rng.random() < p_collapse:
-                    collapsed_buildings.add((x, y))
-                    realized_terrain[y][x] = "rubble"
-                    # 50% chance to spill rubble to adjacent road cells
-                    for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
-                        nx, ny = x + dx, y + dy
-                        if 0 <= nx < GRID_WIDTH and 0 <= ny < GRID_HEIGHT:
-                            if base_terrain[ny][nx] == "road" and (nx, ny) != BASE_COORDINATES:
-                                if rng.random() < 0.5:
-                                    rubble_cells.add((nx, ny))
-                                    realized_terrain[ny][nx] = "rubble"
-
-    # 4. Survivors (8 to 12 survivors)
-    n_survivors = int(np.clip(rng.poisson(8), 5, 12))
-    candidate_cells: list[tuple[int, int]] = []
-    weights: list[float] = []
-
-    for y in range(GRID_HEIGHT):
-        for x in range(GRID_WIDTH):
-            if (x, y) == BASE_COORDINATES:
+    p_collapse = 1.0 / (1.0 + np.exp(-COLLAPSE_K * (intensity - COLLAPSE_I50)))
+    falls = (kinds == "building") & (quake_rng.random(intensity.shape) < p_collapse)
+    collapsed = {(int(x), int(y)) for y, x in np.argwhere(falls)}
+    for x, y in sorted(collapsed):
+        realized[y][x] = "rubble"
+        # Blocks stand one cell back from the street, so rubble can cross the verge to the road.
+        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            if quake_rng.random() >= RUBBLE_SPILL_P:
                 continue
-            if (x, y) in collapsed_buildings:
-                candidate_cells.append((x, y))
-                weights.append(5.0)
-            elif (x, y) in rubble_cells:
-                candidate_cells.append((x, y))
-                weights.append(3.0)
-            elif base_terrain[y][x] == "building":
-                candidate_cells.append((x, y))
-                weights.append(1.0)
-            elif base_terrain[y][x] == "open":
-                candidate_cells.append((x, y))
-                weights.append(0.2)
+            for reach in (1, 2):
+                rx, ry = x + dx * reach, y + dy * reach
+                if not (0 <= rx < GRID_WIDTH and 0 <= ry < GRID_HEIGHT):
+                    break
+                if base_terrain[ry][rx] == "building":
+                    break
+                if base_terrain[ry][rx] in ("road", "open"):
+                    realized[ry][rx] = "rubble"
+                if base_terrain[ry][rx] == "road":
+                    break
 
-    total_w = sum(weights)
-    probs = [w / total_w for w in weights]
-    chosen_indices = rng.choice(len(candidate_cells), size=n_survivors, replace=False, p=probs)
+    weights = np.select(
+        [falls, (kinds == "building") & (intensity >= DAMAGED_INTENSITY), kinds == "building"],
+        [SURVIVOR_WEIGHTS["collapsed"], SURVIVOR_WEIGHTS["damaged"], SURVIVOR_WEIGHTS["intact"]],
+        default=np.where(np.isin(kinds, ["open", "road"]), SURVIVOR_WEIGHTS["open"], 0.0),
+    ).ravel()
+    count = int(np.clip(survivor_rng.poisson(SURVIVORS_PER_COLLAPSE * len(collapsed)), 1, MAX_SURVIVORS))
+    chosen = survivor_rng.choice(weights.size, size=count, replace=False, p=weights / weights.sum())
+    survivors: dict[str, SurvivorTruth] = {}
+    for i, index in enumerate(chosen, start=1):
+        cell = (int(index % GRID_WIDTH), int(index // GRID_WIDTH))
+        urgency = str(survivor_rng.choice(list(URGENCY_PRIOR), p=list(URGENCY_PRIOR.values())))
+        survivors[f"V{i}"] = SurvivorTruth(id=f"V{i}", cell=cell, urgency=urgency)
 
-    survivor_manifests: list[SurvivorManifest] = []
-    survivor_truth: dict[str, SurvivorTruth] = {}
-
-    urgency_choices = ["critical", "serious", "stable"]
-    urgency_weights = [0.2, 0.5, 0.3]
-
-    for idx, cand_idx in enumerate(chosen_indices):
-        s_id = f"S{idx + 1}"
-        s_cell = candidate_cells[cand_idx]
-        urgency = rng.choice(urgency_choices, p=urgency_weights)
-        survivor_manifests.append(
-            SurvivorManifest(id=s_id, cell=s_cell, urgency=urgency)
-        )
-        survivor_truth[s_id] = SurvivorTruth(
-            id=s_id, cell=s_cell, urgency=urgency, discovered=False, aided=False
-        )
-
-    # 5. Plume configuration
     plume_source = (32, 22)
-    wind_deg = 225.0  # SW wind
-    wind_mps = 4.0
-    plume_grid = np.zeros((GRID_HEIGHT, GRID_WIDTH), dtype=np.float32)
-    # Seed plume source
-    plume_grid[plume_source[1], plume_source[0]] = 0.85
-
-    # 6. Scheduled Events (aftershock at t=300s, wind shift at t=450s)
-    scheduled_events = [
-        ScheduledEventManifest(
-            t=300.0,
-            type=EventType.AFTERSHOCK,
-            cells=[(24, 32), (25, 32), (24, 33)],
-            params={"additional_rubble": True},
-        ),
-        ScheduledEventManifest(
-            t=450.0,
-            type=EventType.WEATHER_CHANGE,
-            cells=[],
-            params={"wind_deg": 270.0, "wind_mps": 6.5},
-        ),
+    wind_deg, wind_mps = 225.0, 4.0
+    scheduled = [
+        ScheduledEventManifest(t=300.0, type=EventType.AFTERSHOCK, cells=[(24, 32), (25, 32), (24, 33)]),
+        ScheduledEventManifest(t=450.0, type=EventType.WEATHER_CHANGE, params={"wind_deg": 270.0, "wind_mps": 6.5}),
     ]
-
-    # 7. Agent Truth
-    agent_truth: dict[str, AgentTruth] = {
-        "scout-1": AgentTruth(
-            id="scout-1",
-            type_id="scout_drone",
-            pos=BASE_STAGING_PADS.get("scout-1", (1.0, 2.0)),
-            alt_band=2,
-            battery=1.0,
-            drain_rate=0.00067,
-        ),
-        "scout-2": AgentTruth(
-            id="scout-2",
-            type_id="scout_drone",
-            pos=BASE_STAGING_PADS.get("scout-2", (2.0, 1.0)),
-            alt_band=1,
-            battery=1.0,
-            drain_rate=0.00067,
-        ),
-        "cargo-1": AgentTruth(
-            id="cargo-1",
-            type_id="cargo_drone",
-            pos=BASE_STAGING_PADS.get("cargo-1", (2.0, 3.0)),
-            alt_band=2,
-            battery=1.0,
-            drain_rate=0.00059,
-            carrying=["medkit"],
-        ),
-        "rover-1": AgentTruth(
-            id="rover-1",
-            type_id="ground_rover",
-            pos=BASE_STAGING_PADS.get("rover-1", (3.0, 2.0)),
-            alt_band=0,
-            battery=1.0,
-            drain_rate=0.00014,
-            carrying=["medkit", "medkit", "medkit", "medkit"],
-        ),
-        "relay-1": AgentTruth(
-            id="relay-1",
-            type_id="relay_drone",
-            pos=BASE_STAGING_PADS.get("relay-1", (3.0, 3.0)),
-            alt_band=3,
-            battery=1.0,
-            drain_rate=0.00042,
-        ),
+    agents = {
+        aid: AgentTruth(
+            id=aid,
+            type_id=type_id,
+            pos=BASE_STAGING_PADS[aid],
+            alt_band=band,
+            kits=STANDARD_AGENT_TYPES[type_id].payload_capacity,
+        )
+        for aid, (type_id, band) in ROSTER.items()
     }
-
+    scen_id = scenario_id or f"{family}_s{seed:04d}"
     manifest = ScenarioManifest(
         scenario_id=scen_id,
-        family=family,  # type: ignore[arg-type]
+        family="F1",
         seed=seed,
         map=MapManifest(source="synthetic"),
-        quake=QuakeManifest(epicentre_cell=epicentre, intensity_decay_cells=decay_lambda),
-        survivors=survivor_manifests,
+        quake=QuakeManifest(epicentre_cell=epicentre, intensity_decay_cells=QUAKE_DECAY_CELLS),
+        survivors=[
+            SurvivorManifest(id=s.id, cell=s.cell, urgency=s.urgency)  # type: ignore[arg-type]
+            for s in survivors.values()
+        ],
         plume=PlumeManifest(source_cell=plume_source, wind_deg=wind_deg, wind_mps=wind_mps),
-        scheduled_events=scheduled_events,
-        agents=list(agent_truth.keys()),
+        scheduled_events=scheduled,
+        agents=list(agents),
     )
-
-    truth_world = TruthWorld(
+    buildings = [(int(x), int(y)) for y, x in np.argwhere(kinds == "building")]
+    truth = TruthWorld(
         scenario_id=scen_id,
         seed=seed,
         base_terrain=base_terrain,
-        realized_terrain=realized_terrain,
+        realized_terrain=realized,
         epicentre=epicentre,
-        intensity_field=intensity_field,
-        collapsed_buildings=collapsed_buildings,
-        rubble_cells=rubble_cells,
+        intensity_field=intensity,
+        collapsed_buildings=collapsed,
         plume_source=plume_source,
         wind_deg=wind_deg,
         wind_mps=wind_mps,
-        plume_grid=plume_grid,
-        survivors=survivor_truth,
-        agents=agent_truth,
+        survivors=survivors,
+        agents=agents,
+        stochastic_events=_stochastic_events(event_rng, buildings),
     )
+    return manifest, truth
 
-    return manifest, truth_world
+
+def aftershock_cells(
+    terrain: list[list[str]], centre: tuple[int, int], rng: np.random.Generator, radius: int = 2
+) -> list[tuple[int, int]]:
+    """Cells an aftershock turns to rubble around its centre: some buildings, and nearby road."""
+    cells: list[tuple[int, int]] = []
+    for y in range(max(0, centre[1] - radius), min(GRID_HEIGHT, centre[1] + radius + 1)):
+        for x in range(max(0, centre[0] - radius), min(GRID_WIDTH, centre[0] + radius + 1)):
+            near_base = math.hypot(x - BASE_COORDINATES[0], y - BASE_COORDINATES[1]) < 4
+            if near_base or terrain[y][x] not in ("building", "road", "open"):
+                continue
+            chance = 1.0 if (x, y) == centre else {"building": 0.5, "road": 0.35, "open": 0.1}[terrain[y][x]]
+            if rng.random() < chance:
+                cells.append((x, y))
+    return cells
