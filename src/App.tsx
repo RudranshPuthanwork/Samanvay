@@ -11,6 +11,7 @@ const NARROW = "(max-width: 899px)";
 
 /** Whether this page came from the local server, which then runs the mission. */
 async function serverHere(): Promise<boolean> {
+  if (import.meta.env.MODE === "site") return false; // Built for a website, which has no server
   try {
     const answer = await fetch("/health", { cache: "no-store" });
     return ((await answer.json()) as { status?: string }).status === "ok";
