@@ -1,198 +1,159 @@
-"""Regret-based Sequential Single-Item (SSI) task auction (Spec §6.3.3).
-
-Assigns search sectors, verification tasks, and rescue deliveries to agents
-maximizing Expected Survival-Weighted Aid (ESA) while respecting traversability
-and payload constraints.
-"""
+"""Regret auction with cheapest insertion (Spec 6.3.3; Koenig et al. 2006)."""
 
 import math
-from typing import Any
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+
 from samanvay.core.belief import BeliefState
-from samanvay.core.models import PriorityClass, Task, TaskStatus, TaskType, ValueModel
+from samanvay.core.constants import MAX_OPEN_SEARCH, MAX_QUEUE
+from samanvay.core.grid import Cell, octile
+from samanvay.core.models import PriorityClass, Task, TaskType
+from samanvay.core.plans import AgentStart, Bid, Schedule
 from samanvay.core.registry import STANDARD_AGENT_TYPES
-from samanvay.w2.distance import find_path
-from samanvay.w2.esa import compute_survivor_value
+from samanvay.w2.routing import MapView
+from samanvay.w2.schedule import build_schedule, return_schedule
+from samanvay.w2.value import Valuer
+
+# Ties in value are common for search tasks. A little less travel settles them.
+_TIME_TIEBREAK = 1e-6
 
 
-# 4 Quad Sectors
-SECTOR_BOUNDS: dict[str, tuple[int, int, int, int]] = {
-    # (min_x, max_x, min_y, max_y)
-    "A": (0, 31, 0, 23),    # NW
-    "B": (32, 63, 0, 23),   # NE
-    "C": (0, 31, 24, 47),   # SW
-    "D": (32, 63, 24, 47),  # SE
-}
+@dataclass
+class Allocation:
+    queues: dict[str, list[str]]
+    schedules: dict[str, Schedule]
+    bids: list[Bid] = field(default_factory=list)
+    unassigned: list[str] = field(default_factory=list)
 
 
-def generate_search_tasks(
-    sectors: list[str],
-    asr_phase: int = 1,
-) -> list[Task]:
-    """Generate SEARCH tasks for the requested sectors."""
-    tasks: list[Task] = []
-    target_sectors = sectors if sectors else ["A", "B", "C", "D"]
+class Auctioneer:
+    """Allocates tasks against one belief. Caches paths across auctions on the same map."""
 
-    for sec in target_sectors:
-        bounds = SECTOR_BOUNDS.get(sec, (0, 31, 0, 23))
-        # Center of sector
-        cx = (bounds[0] + bounds[1]) // 2
-        cy = (bounds[2] + bounds[3]) // 2
-        tid = f"search-{sec}-phase{asr_phase}"
-        tasks.append(
-            Task(
-                id=tid,
-                type=TaskType.SEARCH,
-                priority_class=PriorityClass.P3,
-                asr_phase=asr_phase,
-                location=(cx, cy),
-                requires=["search_sensor"],
-                value_model=ValueModel(urgency="stable", p_real=0.4),
-                status=TaskStatus.PENDING,
-            )
-        )
-    return tasks
+    def __init__(self, belief: BeliefState, starts: dict[str, AgentStart]) -> None:
+        self._belief = belief
+        self.starts = starts
+        self.valuer = Valuer(belief)
+        self._paths: dict[object, list[Cell]] = {}
 
+    def schedule(self, agent_id: str, queue: list[str], view: MapView) -> Schedule | None:
+        start = self.starts[agent_id]
+        if not queue:
+            return return_schedule(start, view) or self._stay(start)
+        tasks = [self._belief.tasks[tid] for tid in queue]
+        return build_schedule(start, tasks, view, self.valuer, self._paths)
 
-def run_regret_auction(
-    tasks: list[Task],
-    belief: BeliefState,
-) -> dict[str, list[Task]]:
-    """Execute Regret-based SSI auction to assign unassigned tasks to agents.
+    @staticmethod
+    def _stay(start: AgentStart) -> Schedule:
+        """No way home right now: wait in place."""
+        return Schedule(start.id, start.type, times=[start.t], cells=[start.pos], charge=[0.0])
 
-    Returns:
-        Mapping of agent_id -> list of newly assigned tasks in order.
-    """
-    unassigned = [t for t in tasks if t.status == TaskStatus.PENDING and not t.assigned_to]
-    assigned_queues: dict[str, list[Task]] = {aid: [] for aid in belief.agents}
+    def feasible_queue(self, agent_id: str, queue: list[str], view: MapView) -> tuple[list[str], Schedule]:
+        """Drop tasks from an existing queue until it can be carried out."""
+        kept: list[str] = []
+        schedule = self.schedule(agent_id, [], view)
+        assert schedule is not None
+        for tid in queue:
+            longer = self.schedule(agent_id, [*kept, tid], view)
+            if longer is not None:
+                kept.append(tid)
+                schedule = longer
+        return kept, schedule
 
-    # Available agents and specs
-    active_agents = {
-        aid: st for aid, st in belief.agents.items()
-        if st.status != "lost" and st.status != "failed" and st.battery > 0.15
-    }
-
-    if not active_agents or not unassigned:
-        return assigned_queues
-
-    while unassigned:
-        task_bids: list[dict[str, Any]] = []
-
-        for task in unassigned:
-            bids_for_task: list[tuple[float, str]] = []
-
-            for aid, st in active_agents.items():
-                spec = STANDARD_AGENT_TYPES.get(st.type)
-                if not spec:
-                    continue
-
-                # Capability check
-                reqs = set(task.requires)
-                if not reqs.issubset(spec.capabilities):
-                    continue
-
-                # Payload check for delivery
-                if task.type == TaskType.DELIVER:
-                    if spec.payload_capacity <= 0:
-                        continue
-
-                # Compute insertion distance from current pos (or end of assigned queue)
-                last_pos = assigned_queues[aid][-1].location if assigned_queues[aid] else st.pos
-                dist = math.hypot(task.location[0] - last_pos[0], task.location[1] - last_pos[1])
-                duration_est = (dist * 10.0) / max(0.1, spec.speed_mps)
-
-                # Estimated completion time
-                t_comp = belief.t + duration_est
-                val = compute_survivor_value(
-                    urgency=task.value_model.urgency,
-                    p_real=task.value_model.p_real,
-                    completion_time_s=t_comp,
-                )
-
-                # Net marginal bid (value / cost)
-                bid_score = val / (1.0 + duration_est * 0.01)
-                bids_for_task.append((bid_score, aid))
-
-            if not bids_for_task:
+    def _best_insertion(
+        self, agent_id: str, task: Task, queue: list[str], current: Schedule, view: MapView
+    ) -> tuple[float, int, Schedule] | None:
+        start = self.starts[agent_id]
+        first = 1 if start.dwelling_on is not None and queue[:1] == [start.dwelling_on] else 0
+        # A new search block never interrupts the one being swept.
+        if task.type == TaskType.SEARCH:
+            first = max(first, min(1, len(queue)))
+        best: tuple[float, int, Schedule] | None = None
+        for i in range(first, len(queue) + 1):
+            schedule = self.schedule(agent_id, [*queue[:i], task.id, *queue[i:]], view)
+            if schedule is None:
                 continue
+            gain = schedule.value - current.value - _TIME_TIEBREAK * (schedule.end_t - current.end_t)
+            if best is None or gain > best[0]:
+                best = (gain, i, schedule)
+        return best
 
-            # Sort bids descending
-            bids_for_task.sort(key=lambda x: x[0], reverse=True)
-            best_bid, best_aid = bids_for_task[0]
-            second_best_bid = bids_for_task[1][0] if len(bids_for_task) > 1 else 0.0
-            regret = best_bid - second_best_bid
+    def run(
+        self,
+        queues: dict[str, list[str]],
+        open_tasks: Iterable[Task],
+        views: dict[str, MapView],
+        max_queue: int = MAX_QUEUE,
+    ) -> Allocation:
+        """Insert open tasks into the queues, committed rescues first, then checks, then search."""
+        out = Allocation(queues={}, schedules={})
+        open_list = list(open_tasks)
+        for aid in self.starts:
+            kept, schedule = self.feasible_queue(aid, queues.get(aid, []), views[aid])
+            out.queues[aid], out.schedules[aid] = kept, schedule
+            dropped = [t for t in queues.get(aid, []) if t not in kept]
+            open_list += [self._belief.tasks[t] for t in dropped]
+        for priority in PriorityClass:
+            batch = [t for t in open_list if t.priority_class == priority]
+            if priority == PriorityClass.P3:
+                batch = self._shortlist(batch)
+            self._run_class(batch, out, views, max_queue if priority == PriorityClass.P3 else 99)
+        return out
 
-            task_bids.append({
-                "task": task,
-                "best_aid": best_aid,
-                "best_bid": best_bid,
-                "regret": regret,
-            })
+    def _shortlist(self, tasks: list[Task]) -> list[Task]:
+        """Search blocks worth bidding on now: most expected finds, near an agent."""
+        searchers = [
+            s.pos for s in self.starts.values() if "aerial_search" in STANDARD_AGENT_TYPES[s.type].capabilities
+        ]
 
-        if not task_bids:
-            break
+        def worth(task: Task) -> float:
+            near = min((octile(p, task.location) for p in searchers), default=0.0)
+            return self.valuer.value(task, 0.0) / (30.0 + near)
 
-        # Pick task with highest regret (or highest bid)
-        task_bids.sort(key=lambda x: (x["regret"], x["best_bid"]), reverse=True)
-        winner = task_bids[0]
-        won_task = winner["task"]
-        won_aid = winner["best_aid"]
+        return sorted(tasks, key=lambda t: (-worth(t), t.id))[:MAX_OPEN_SEARCH]
 
-        # Award task
-        assigned_task = won_task.model_copy(
-            update={"status": TaskStatus.ASSIGNED, "assigned_to": won_aid}
-        )
-        assigned_queues[won_aid].append(assigned_task)
-        unassigned.remove(won_task)
-
-    return assigned_queues
-
-
-def plan_routes_for_assignments(
-    assignments: dict[str, list[Task]],
-    belief: BeliefState,
-) -> None:
-    """Generate waypoints for assigned tasks using A* pathfinding."""
-    for aid, new_tasks in assignments.items():
-        if not new_tasks:
-            continue
-
-        agent_st = belief.agents.get(aid)
-        if not agent_st:
-            continue
-
-        spec = STANDARD_AGENT_TYPES.get(agent_st.type)
-        if not spec:
-            continue
-
-        curr_pos = agent_st.pos
-        full_route: list[tuple[int, int]] = list(agent_st.route)
-
-        for task in new_tasks:
-            goal_pos = task.location
-            start_for_segment = full_route[-1] if full_route else curr_pos
-            is_air = "move_air" in spec.capabilities
-
-            # Pathfind
-            path = find_path(
-                start=start_for_segment,
-                goal=goal_pos,
-                traversable_terrains=spec.traversable,
-                terrain_grid=belief.observed_terrain,
-                plume_grid=belief.known_plume.tolist(),
-                is_air_agent=is_air,
+    def _run_class(self, batch: list[Task], out: Allocation, views: dict[str, MapView], max_queue: int) -> None:
+        offers: dict[tuple[str, str], tuple[float, int, Schedule] | None] = {}
+        open_tasks = {t.id: t for t in batch}
+        while open_tasks:
+            chosen: tuple[float, float, str, list[tuple[float, str]]] | None = None
+            for tid, task in open_tasks.items():
+                bids = []
+                for aid in self.starts:
+                    if len(out.queues[aid]) >= max_queue:
+                        continue
+                    if (aid, tid) not in offers:
+                        offers[aid, tid] = self._best_insertion(
+                            aid, task, out.queues[aid], out.schedules[aid], views[aid]
+                        )
+                    offer = offers[aid, tid]
+                    if offer is not None:
+                        bids.append((offer[0], aid))
+                if not bids:
+                    continue
+                bids.sort(key=lambda bid: (-bid[0], bid[1]))
+                regret = bids[0][0] - bids[1][0] if len(bids) > 1 else math.inf
+                if chosen is None or (regret, bids[0][0]) > chosen[:2]:
+                    chosen = (regret, bids[0][0], tid, bids)
+            if chosen is None:
+                break
+            _, gain, tid, bids = chosen
+            winner = bids[0][1]
+            offer = offers[winner, tid]
+            assert offer is not None
+            _, index, schedule = offer
+            out.queues[winner].insert(index, tid)
+            out.schedules[winner] = schedule
+            runner_up = bids[1] if len(bids) > 1 else None
+            out.bids.append(
+                Bid(
+                    task_id=tid,
+                    agent_id=winner,
+                    gain=gain,
+                    done_t=schedule.done_t[tid],
+                    runner_up=runner_up[1] if runner_up else None,
+                    runner_up_gain=runner_up[0] if runner_up else None,
+                )
             )
-            if path:
-                # Append waypoints (skipping duplicate first point)
-                pts = path[1:] if full_route else path
-                full_route.extend(pts)
-                belief.tasks[task.id] = task
-
-        # Update agent state
-        new_queue = list(agent_st.queue) + [t.id for t in new_tasks]
-        belief.agents[aid] = agent_st.model_copy(
-            update={
-                "route": full_route,
-                "queue": new_queue,
-                "status": "executing" if full_route else agent_st.status,
-            }
-        )
+            del open_tasks[tid]
+            offers = {key: offer for key, offer in offers.items() if key[0] != winner}
+        out.unassigned += list(open_tasks)

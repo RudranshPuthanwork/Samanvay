@@ -1,46 +1,64 @@
-"""Comms message queue with Value of Information (VoI) ranking (Spec §6.4.5)."""
+"""The rate-limited base link (Spec 6.4.5).
 
+At most ``MESSAGES_PER_TICK`` messages get through each second. The order is a fixed table
+by message type plus an ageing term, so nothing waits forever. Ordering by the value of
+information (Spec 6.5.6) is not built.
+"""
+
+from typing import Final
+
+from samanvay.core.constants import MESSAGE_AGEING_PER_S, MESSAGES_PER_TICK
+from samanvay.core.messages import AgentMessage, MessageType, merge_telemetry
 from samanvay.core.models import CommsQueueItem
+
+TYPE_PRIORITY: Final[dict[MessageType, float]] = {
+    "DETECTION": 1.0,
+    "AGENT_FAULT": 0.95,
+    "BLOCKAGE": 0.9,
+    "BATTERY_ANOMALY": 0.8,
+    "TASK_DONE": 0.7,
+    "TELEMETRY": 0.1,
+}
 
 
 class CommsQueue:
-    """Rate-limited comms queue prioritized by Value of Information (VoI)."""
+    """Messages that have reached the mesh and wait for the base link."""
 
-    def __init__(self, max_packets_per_tick: int = 4) -> None:
-        self.max_packets_per_tick = max_packets_per_tick
-        self._items: list[CommsQueueItem] = []
+    def __init__(self, budget: int = MESSAGES_PER_TICK) -> None:
+        self.budget = budget
+        self._waiting: list[AgentMessage] = []
 
-    def enqueue(self, item_id: str, recipient: str, msg_type: str, voi_score: float) -> None:
-        """Enqueue message with a VoI score."""
-        self._items.append(
+    def enqueue(self, message: AgentMessage) -> None:
+        """Add a message. Telemetry from one agent is folded into a single entry."""
+        if message.type == "TELEMETRY":
+            for i, old in enumerate(self._waiting):
+                if old.type == "TELEMETRY" and old.sender == message.sender:
+                    self._waiting[i] = merge_telemetry(old, message)
+                    return
+        self._waiting.append(message)
+
+    @staticmethod
+    def priority(message: AgentMessage, t: float) -> float:
+        return TYPE_PRIORITY[message.type] + MESSAGE_AGEING_PER_S * max(0.0, t - message.created_t)
+
+    def dispatch(self, t: float) -> list[AgentMessage]:
+        """Take the messages that get through this second, most urgent first."""
+        self._waiting.sort(key=lambda m: (-self.priority(m, t), m.created_t))
+        sent, self._waiting = self._waiting[: self.budget], self._waiting[self.budget :]
+        return sent
+
+    def view(self, messages: list[AgentMessage], t: float) -> list[CommsQueueItem]:
+        return [
             CommsQueueItem(
-                id=item_id,
-                recipient=recipient,
-                type=msg_type,
-                voi_score=voi_score,
-                sent=False,
+                id=m.id,
+                sender=m.sender,
+                type=m.type,
+                priority=round(self.priority(m, t), 2),
+                waited_s=round(max(0.0, t - m.created_t), 1),
             )
-        )
+            for m in messages
+        ]
 
-    def process_tick(self) -> tuple[list[CommsQueueItem], list[str]]:
-        """Dispatch up to budget packets prioritized by highest VoI score."""
-        # Sort descending by VoI
-        self._items.sort(key=lambda x: x.voi_score, reverse=True)
-
-        sent_ids: list[str] = []
-        budget = self.max_packets_per_tick
-
-        new_items: list[CommsQueueItem] = []
-        for it in self._items:
-            if budget > 0 and not it.sent:
-                sent_ids.append(it.id)
-                new_items.append(it.model_copy(update={"sent": True}))
-                budget -= 1
-            else:
-                new_items.append(it)
-
-        self._items = [i for i in new_items if not i.sent]
-        return new_items, sent_ids
-
-    def get_items(self) -> list[CommsQueueItem]:
-        return list(self._items)
+    @property
+    def waiting(self) -> list[AgentMessage]:
+        return self._waiting
