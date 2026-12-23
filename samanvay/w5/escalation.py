@@ -1,102 +1,104 @@
-"""Escalation manager for Value trade-offs (W5, Spec §6.6).
+"""Escalations: questions only a person should answer (Spec 6.6.2).
 
-Constructs Pareto option dialog payload, manages countdown deadlines,
-and applies default conservative resolution on timeout.
+One question at a time, at most one a minute, always with a deadline in simulated time
+and a safe default. An unanswered question never stalls the mission.
 """
 
-from typing import Any
-from samanvay.core.models import (
-    EscalationMessage,
-    EscalationOption,
-    EscalationPayload,
-    Forecast,
-)
+from dataclasses import dataclass
+
+from samanvay.core.constants import ESCALATION_MIN_INTERVAL_S, ESCALATION_TIMEOUT_S
+from samanvay.core.models import EscalationOption, EscalationPayload, Forecast, ForecastCandidate
+
+
+def default_option(candidates: list[ForecastCandidate], p1_fail_floor: float) -> str:
+    """Lowest agent-loss risk among plans that keep the rescues; else fewest failed rescues."""
+    keeps = [c for c in candidates if c.p_p1_fail <= p1_fail_floor]
+    if keeps:
+        return min(keeps, key=lambda c: (c.p_agent_loss, -c.esa_mean)).plan_id
+    return min(candidates, key=lambda c: (c.p_p1_fail, c.p_agent_loss)).plan_id
+
+
+@dataclass(frozen=True)
+class Resolution:
+    option: str
+    response_s: float
+    timed_out: bool
 
 
 class EscalationManager:
-    """Manages active human escalations and timeouts."""
+    """Holds the open question, if any."""
 
-    def __init__(self, default_timeout_s: float = 30.0) -> None:
-        self.default_timeout_s = default_timeout_s
-        self.active_escalation: EscalationPayload | None = None
-        self._counter: int = 0
+    def __init__(self, timeout_s: float = ESCALATION_TIMEOUT_S, min_interval_s: float = ESCALATION_MIN_INTERVAL_S):
+        self.timeout_s = timeout_s
+        self.min_interval_s = min_interval_s
+        self.active: EscalationPayload | None = None
+        self.count = 0
+        self._last_opened: float | None = None
 
-    def create_escalation_from_forecast(
+    def may_open(self, t: float) -> bool:
+        if self.active is not None:
+            return False
+        return self._last_opened is None or t - self._last_opened >= self.min_interval_s
+
+    def open(
         self,
+        t: float,
         forecast: Forecast,
-        trigger_reason: str,
-    ) -> EscalationMessage:
-        """Build an EscalationMessage from a VALUE-classified Forecast."""
-        self._counter += 1
-        options: list[EscalationOption] = []
-
-        for idx, cand in enumerate(forecast.candidates):
-            is_default = (idx == 0)  # Plan A (current/conservative) is default
-            tradeoff = (
-                f"Expected aid {cand.esa_mean:.2f} (95% CI [{cand.esa_ci95[0]:.2f}, {cand.esa_ci95[1]:.2f}]), "
-                f"agent loss risk {cand.p_agent_loss * 100:.1f}%, P1 failure risk {cand.p_p1_fail * 100:.1f}%."
-            )
-            options.append(
-                EscalationOption(
-                    id=cand.plan_id,
-                    title=f"Plan {cand.plan_id}",
-                    tradeoff_summary=tradeoff,
-                    esa_ci95=cand.esa_ci95,
-                    p_agent_loss=cand.p_agent_loss,
-                    p_p1_fail=cand.p_p1_fail,
-                    is_default=is_default,
-                )
-            )
-
-        payload = EscalationPayload(
-            escalation_id=self._counter,
-            trigger_reason=trigger_reason,
-            deadline_s=self.default_timeout_s,
-            default_option_id=options[0].id if options else "P-current",
-            options=options,
-        )
-        self.active_escalation = payload
-        return EscalationMessage(payload=payload)
-
-    def trigger_escalation(
-        self,
-        target_agent: str,
         reason: str,
-        options: list[dict[str, Any]],
+        titles: dict[str, str],
+        p1_fail_floor: float,
+        target_cell: tuple[int, int] | None = None,
     ) -> EscalationPayload:
-        """Trigger an escalation directly with custom Pareto options."""
-        self._counter += 1
-        esc_opts = [
-            EscalationOption(
-                id=opt["id"],
-                title=opt.get("label", opt["id"]),
-                tradeoff_summary=f"ESA {opt.get('esa', 2.0)}, loss risk {round(opt.get('loss_risk', 0.05)*100)}%",
-                esa_ci95=(opt.get("esa", 2.0) - 0.2, opt.get("esa", 2.0) + 0.2),
-                p_agent_loss=opt.get("loss_risk", 0.05),
-                p_p1_fail=0.05,
-                is_default=(idx == 0),
-            )
-            for idx, opt in enumerate(options)
-        ]
-        payload = EscalationPayload(
-            escalation_id=self._counter,
-            trigger_reason=f"[{target_agent}] {reason}",
-            deadline_s=self.default_timeout_s,
-            default_option_id=esc_opts[0].id if esc_opts else "P-current",
-            options=esc_opts,
+        """Put the plans on the front of a forecast to the operator."""
+        front = [c for c in forecast.candidates if c.plan_id in forecast.front]
+        default = default_option(front, p1_fail_floor)
+        self.count += 1
+        self._last_opened = t
+        self.active = EscalationPayload(
+            escalation_id=self.count,
+            opened_t=t,
+            trigger_reason=reason,
+            deadline_t=t + self.timeout_s,
+            default_option_id=default,
+            mission_at_risk=forecast.mission_at_risk,
+            target_cell=target_cell,
+            options=[
+                EscalationOption(
+                    id=c.plan_id,
+                    title=titles.get(c.plan_id, c.plan_id),
+                    tradeoff_summary=c.summary,
+                    esa_mean=c.esa_mean,
+                    esa_ci95=c.esa_ci95,
+                    p_agent_loss=c.p_agent_loss,
+                    p_agent_loss_ci95=c.p_agent_loss_ci95,
+                    p_p1_fail=c.p_p1_fail,
+                    routes=c.routes,
+                    is_default=c.plan_id == default,
+                )
+                for c in front
+            ],
         )
-        self.active_escalation = payload
-        return payload
+        return self.active
 
-    def resolve_escalation(self, chosen_id: str) -> str:
-        """Resolve active escalation with operator choice."""
-        self.active_escalation = None
-        return chosen_id
+    def respond(self, escalation_id: int, option: str, t: float) -> Resolution:
+        """The operator's answer. Raises ValueError when it does not fit the open question."""
+        if self.active is None or self.active.escalation_id != escalation_id:
+            raise ValueError("That question is no longer open")
+        if option not in {o.id for o in self.active.options}:
+            raise ValueError(f"{option} is not one of the options")
+        return self._close(option, t, timed_out=False)
 
-    def handle_timeout(self) -> str:
-        """Default fallback on expiration."""
-        if self.active_escalation:
-            fallback = self.active_escalation.default_option_id
-            self.active_escalation = None
-            return fallback
-        return "P-current"
+    def tick(self, t: float) -> Resolution | None:
+        """Apply the default once the deadline has passed."""
+        if self.active is None or t < self.active.deadline_t:
+            return None
+        return self._close(self.active.default_option_id, t, timed_out=True)
+
+    def withdraw(self) -> None:
+        self.active = None
+
+    def _close(self, option: str, t: float, timed_out: bool) -> Resolution:
+        assert self.active is not None
+        opened = self.active.opened_t
+        self.active = None
+        return Resolution(option, round(t - opened, 1), timed_out)

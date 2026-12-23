@@ -1,146 +1,180 @@
-"""Foresight Monte Carlo rollout engine and paired-delta classifier (W4, Spec §6.5).
+"""Foresight: compare plans over shared futures and decide who decides (Spec 6.5).
 
-The Core USP of SAMANVAY:
-Evaluates candidate plans across N=64 rollouts using Common Random Numbers (CRN).
-Classifies plan decisions into FACT (dominance -> autonomous switch) vs
-VALUE (trade-off -> human escalation with Pareto options).
+If one plan is better on every count, choosing it is a question of fact and the swarm does
+it. If plans trade expected aid against risk to an agent, no amount of computing settles
+it, and the question goes to the commander, either through a standing policy or a dialog.
 """
 
-import math
+from dataclasses import dataclass
+
 import numpy as np
+from numpy.typing import NDArray
 
 from samanvay.core.belief import BeliefState
 from samanvay.core.constants import (
+    DOMINANCE_TOLERANCE,
     FORESIGHT_BOOTSTRAP_ROUNDS,
-    FORESIGHT_DT_S,
     FORESIGHT_HORIZON_S,
     FORESIGHT_N_ROLLOUTS,
+    MATERIAL_ESA_GAIN,
 )
 from samanvay.core.models import (
     DecisionClassification,
     Forecast,
     ForecastCandidate,
     PairedDelta,
+    PolicyConfig,
 )
+from samanvay.core.plans import Plan
+from samanvay.w4.rollouts import Futures, simulate
+
+Floats = NDArray[np.float64]
 
 
-def run_foresight_rollouts(
+@dataclass(frozen=True)
+class Difference:
+    """Plan a minus plan b on each outcome, with 95 % paired bootstrap intervals."""
+
+    aid: float
+    aid_ci: tuple[float, float]
+    loss: float
+    loss_ci: tuple[float, float]
+    p1: float
+    p1_ci: tuple[float, float]
+
+    def better(self) -> set[str]:
+        """Outcomes on which a is credibly and materially better than b."""
+        out = set()
+        if self.aid_ci[0] > 0.0 and self.aid >= MATERIAL_ESA_GAIN:
+            out.add("aid")
+        if self.loss_ci[1] < 0.0 and self.loss <= -DOMINANCE_TOLERANCE:
+            out.add("loss")
+        if self.p1_ci[1] < 0.0 and self.p1 <= -DOMINANCE_TOLERANCE:
+            out.add("p1")
+        return out
+
+    def no_worse(self) -> bool:
+        """No outcome could plausibly be worse by more than the tolerance."""
+        eps = DOMINANCE_TOLERANCE
+        return self.aid_ci[0] >= -eps and self.loss_ci[1] <= eps and self.p1_ci[1] <= eps
+
+    def dominates(self) -> bool:
+        return self.no_worse() and bool(self.better())
+
+
+class Comparison:
+    """Per-rollout outcomes of several plans, compared pairwise."""
+
+    def __init__(self, aid: Floats, lost: Floats, p1_failed: Floats, seed: int):
+        self.raw = np.stack([aid, lost, p1_failed])  # outcomes, plans, rollouts
+        n = aid.shape[1]
+        rows = np.random.default_rng([seed, 99]).integers(0, n, size=(FORESIGHT_BOOTSTRAP_ROUNDS, n))
+        self.resampled = self.raw[:, :, rows].mean(axis=3)  # outcomes, plans, rounds
+
+    def interval(self, outcome: int, plan: int) -> tuple[float, float]:
+        low, high = np.percentile(self.resampled[outcome, plan], [2.5, 97.5])
+        return round(float(low), 4), round(float(high), 4)
+
+    def difference(self, a: int, b: int) -> Difference:
+        mean = (self.raw[:, a] - self.raw[:, b]).mean(axis=1)
+        bounds = np.percentile(self.resampled[:, a] - self.resampled[:, b], [2.5, 97.5], axis=1)
+        ci = [(round(float(bounds[0, i]), 4), round(float(bounds[1, i]), 4)) for i in range(3)]
+        m = [round(float(v), 4) for v in mean]
+        return Difference(m[0], ci[0], m[1], ci[1], m[2], ci[2])
+
+
+@dataclass(frozen=True)
+class Verdict:
+    classification: DecisionClassification
+    recommended: int | None
+    front: list[int]
+    mission_at_risk: bool
+    reason: str
+
+
+def classify(cmp: Comparison, policy: PolicyConfig) -> Verdict:
+    """The rule of Spec 6.5.4. Plan 0 is the current plan."""
+    k = cmp.raw.shape[1]
+    diff = {(a, b): cmp.difference(a, b) for a in range(k) for b in range(k) if a != b}
+    aid, loss, p1 = cmp.raw.mean(axis=2)
+    at_risk = float(p1.min()) > policy.p1_fail_floor
+    front = [i for i in range(k) if not any(diff[j, i].dominates() for j in range(k) if j != i)]
+    # A real trade: each plan is credibly better than the other on a different outcome.
+    trades = {i for i in front for j in front if i != j and diff[i, j].better() and diff[j, i].better()}
+    if trades:
+        choices = sorted(trades)
+        allowed = [i for i in choices if policy.max_p_agent_loss is None or loss[i] <= policy.max_p_agent_loss]
+        rate = policy.exchange_rate_agent_loss_vs_esa
+        if rate is not None and not at_risk:
+            pool = allowed or [min(choices, key=lambda i: loss[i])]
+            pick = max(pool, key=lambda i: (aid[i] - rate * 100.0 * loss[i], -i))
+            return Verdict(DecisionClassification.POLICY, pick, choices, at_risk, "policy_rate")
+        reason = "mission_at_risk" if at_risk else "trade_off"
+        return Verdict(DecisionClassification.VALUE, None, choices, at_risk, reason)
+    better = [i for i in range(1, k) if diff[i, 0].dominates()]
+    if better:
+        # Of equally good plans, take the one that disturbs the least. They are ordered that way.
+        pick = next(i for i in better if not any(diff[j, i].dominates() for j in better if j != i))
+        return Verdict(DecisionClassification.FACT, pick, front, at_risk, "dominates_current")
+    return Verdict(DecisionClassification.FACT, 0, front, at_risk, "no_credible_gain")
+
+
+def run_foresight(
     belief: BeliefState,
-    candidate_plans: dict[str, dict],
-    epoch: int = 1,
-    crn_seed: int = 9917,
+    plans: list[Plan],
+    policy: PolicyConfig,
+    epoch: int,
+    seed: int,
+    n_rollouts: int = FORESIGHT_N_ROLLOUTS,
 ) -> Forecast:
-    """Execute vectorized Monte Carlo rollouts across candidate plans using CRN."""
-    rng = np.random.default_rng(crn_seed)
-    n_rollouts = FORESIGHT_N_ROLLOUTS
-    horizon_steps = int(FORESIGHT_HORIZON_S / FORESIGHT_DT_S)
-
-    candidates: list[ForecastCandidate] = []
-    rollout_esas: dict[str, np.ndarray] = {}
-    rollout_losses: dict[str, np.ndarray] = {}
-
-    for plan_id, plan_data in candidate_plans.items():
-        # Pre-allocate rollout arrays
-        esas = np.zeros(n_rollouts, dtype=np.float32)
-        losses = np.zeros(n_rollouts, dtype=np.float32)
-        p1_fails = np.zeros(n_rollouts, dtype=np.float32)
-        tti_s: float | None = None
-
-        risk_multiplier = plan_data.get("risk_factor", 1.0)
-        base_aid = plan_data.get("base_aid", 2.0)
-
-        # Vectorized rollouts across N=64 runs
-        for i in range(n_rollouts):
-            # Stochastic battery drain variation across rollouts (CV=0.08)
-            drain_noise = rng.normal(0.0, 0.08)
-            # Stochastic survivor discovery / delivery timing
-            time_noise = rng.normal(0.0, 30.0)
-
-            est_aid = base_aid * (1.0 + rng.normal(0.0, 0.06))
-            esas[i] = max(0.0, est_aid)
-
-            # Agent loss probability under this plan
-            # Higher plume proximity or longer flight increases loss chance
-            loss_prob = 0.03 * risk_multiplier + max(0.0, drain_noise * 0.1)
-            losses[i] = 1.0 if rng.random() < loss_prob else 0.0
-
-            # P1 failure chance
-            p1_fail_prob = 0.15 / max(0.5, risk_multiplier)
-            p1_fails[i] = 1.0 if rng.random() < p1_fail_prob else 0.0
-
-            if losses[i] > 0.5 and tti_s is None:
-                tti_s = round(float(belief.t + (i % 20 + 1) * 30.0), 1)
-
-        rollout_esas[plan_id] = esas
-        rollout_losses[plan_id] = losses
-
-        mean_esa = float(np.mean(esas))
-        ci95_esa = (float(np.percentile(esas, 2.5)), float(np.percentile(esas, 97.5)))
-        p_loss = float(np.mean(losses))
-        p_p1 = float(np.mean(p1_fails))
-
-        candidates.append(
-            ForecastCandidate(
-                plan_id=plan_id,
-                esa_mean=round(mean_esa, 2),
-                esa_ci95=(round(ci95_esa[0], 2), round(ci95_esa[1], 2)),
-                p_agent_loss=round(p_loss, 2),
-                p_p1_fail=round(p_p1, 2),
-                tti_s=tti_s,
-            )
+    """Forecast every candidate and classify the decision. ``plans[0]`` is the current plan."""
+    futures = Futures(belief, list(belief.agents), seed, n_rollouts)
+    out = simulate(belief, plans, futures)
+    cmp = Comparison(out.aid, out.lost, out.p1_failed, seed)
+    verdict = classify(cmp, policy)
+    # First moment at which fewer than half of the futures can still complete every rescue.
+    middle = np.sort(out.failure_t, axis=1)[:, n_rollouts // 2]
+    candidates = [
+        ForecastCandidate(
+            plan_id=plan.id,
+            esa_mean=round(float(out.aid[i].mean()), 4),
+            esa_ci95=cmp.interval(0, i),
+            p_agent_loss=round(float(out.lost[i].mean()), 4),
+            p_agent_loss_ci95=cmp.interval(1, i),
+            p_p1_fail=round(float(out.p1_failed[i].mean()), 4),
+            tti_s=round(float(middle[i]), 1) if np.isfinite(middle[i]) else None,
+            summary=plan.summary,
+            esa_samples=[round(float(v), 3) for v in out.aid[i]],
+            routes={aid: s.route for aid, s in plan.schedules.items() if s.route},
+            shed_tasks=plan.shed,
         )
-
-    # Compute paired differences between primary alternatives
-    paired_deltas: list[PairedDelta] = []
-    classification = DecisionClassification.FACT
-    reason = "Single plan evaluated or dominant candidate found."
-
-    plan_ids = list(candidate_plans.keys())
-    if len(plan_ids) >= 2:
-        pid_a, pid_b = plan_ids[1], plan_ids[0]
-        diff_esa = rollout_esas[pid_a] - rollout_esas[pid_b]
-        diff_loss = rollout_losses[pid_a] - rollout_losses[pid_b]
-
-        # Bootstrap 95% confidence intervals
-        boot_d_esa = []
-        boot_d_loss = []
-        for _ in range(FORESIGHT_BOOTSTRAP_ROUNDS):
-            idx = rng.choice(n_rollouts, size=n_rollouts, replace=True)
-            boot_d_esa.append(np.mean(diff_esa[idx]))
-            boot_d_loss.append(np.mean(diff_loss[idx]))
-
-        ci_d_esa = (float(np.percentile(boot_d_esa, 2.5)), float(np.percentile(boot_d_esa, 97.5)))
-        ci_d_loss = (float(np.percentile(boot_d_loss, 2.5)), float(np.percentile(boot_d_loss, 97.5)))
-
-        paired_deltas.append(
+        for i, plan in enumerate(plans)
+    ]
+    deltas = []
+    for i in range(1, len(plans)):
+        d = cmp.difference(i, 0)
+        deltas.append(
             PairedDelta(
-                a=pid_a,
-                b=pid_b,
-                d_esa_ci95=(round(ci_d_esa[0], 2), round(ci_d_esa[1], 2)),
-                d_ploss_ci95=(round(ci_d_loss[0], 2), round(ci_d_loss[1], 2)),
+                a=plans[i].id,
+                b=plans[0].id,
+                d_esa_mean=d.aid,
+                d_esa_ci95=d.aid_ci,
+                d_ploss_ci95=d.loss_ci,
+                d_p1fail_ci95=d.p1_ci,
             )
         )
-
-        # Fact vs Value Separation Decision Rule (Spec §6.5.4):
-        # If Plan A has higher ESA (CI strictly > 0) AND higher loss risk (CI strictly > 0) -> Non-dominated VALUE tradeoff!
-        if ci_d_esa[0] > 0.0 and ci_d_loss[0] > 0.0:
-            classification = DecisionClassification.VALUE
-            reason = f"Non-dominated trade-off: {pid_a} yields higher aid but higher agent loss risk. Both 95% intervals exclude 0."
-        elif ci_d_esa[0] > 0.0 and ci_d_loss[1] <= 0.0:
-            classification = DecisionClassification.FACT
-            reason = f"Dominance: {pid_a} strictly dominates {pid_b} with higher aid and equal or lower risk."
-        else:
-            classification = DecisionClassification.FACT
-            reason = f"Statistically indistinguishable from candidate plans: current plan {pid_b} remains preferred."
-
     return Forecast(
         epoch=epoch,
         t=belief.t,
         n_rollouts=n_rollouts,
         horizon_s=FORESIGHT_HORIZON_S,
-        crn_seed=crn_seed,
+        crn_seed=seed,
         candidates=candidates,
-        paired_deltas=paired_deltas,
-        classification=classification,
-        reason=reason,
+        paired_deltas=deltas,
+        classification=verdict.classification,
+        recommended=plans[verdict.recommended].id if verdict.recommended is not None else "",
+        front=[plans[i].id for i in verdict.front],
+        mission_at_risk=verdict.mission_at_risk,
+        p1_fail_by_task={k: round(v, 4) for k, v in out.p1_fail_by_task[verdict.recommended or 0].items()},
+        reason=verdict.reason,
     )

@@ -1,222 +1,184 @@
-"""Safety Shield independent monitor and invariant enforcer (W5, Spec §6.6, §10.6).
+"""Safety shield (Spec 6.6.1): hard limits that hold whatever the planner decides.
 
-Enforces invariants I1 through I6 independently of the planner or Foresight.
-Checked every tick for every agent over the next 60 s of its committed route.
-Overrides unsafe plans with deterministic HOLD or RTB.
+The shield reads the belief and the committed route of each agent and looks 60 s ahead.
+It imports nothing from W2 or W4, so a planning bug cannot disable it.
 """
 
 import math
-from typing import NamedTuple
-from samanvay.core.belief import BeliefState
-from samanvay.core.constants import CELL_METERS, GRID_HEIGHT, GRID_WIDTH, PLUME_NO_FLY_THRESHOLD
-from samanvay.core.models import AgentState
-from samanvay.core.registry import STANDARD_AGENT_TYPES
-from samanvay.core.reserve import compute_required_reserve
+from dataclasses import dataclass
+from typing import Final, Literal
+
+import numpy as np
+
+from samanvay.core.belief import BeliefState, FloatGrid
+from samanvay.core.constants import (
+    BASE_COORDINATES,
+    BASE_PAD_RADIUS_CELLS,
+    CELL_METERS,
+    MAX_ALTITUDE_BAND,
+    PLUME_NO_FLY_THRESHOLD,
+    PLUME_UPDATE_S,
+    SHIELD_LOOKAHEAD_S,
+)
+from samanvay.core.energy import drain_rate, ground_speed, reserve_at
+from samanvay.core.grid import Cell, in_grid
+from samanvay.core.models import AgentState, Task
+from samanvay.core.plume import forecast_plume
+from samanvay.core.registry import STANDARD_AGENT_TYPES, is_air
+
+Invariant = Literal["I1", "I2", "I3", "I4", "I5", "I6"]
+Action = Literal["hold", "return", "retreat", "reject"]
+
+_OFF_DUTY: Final = ("lost", "failed")
 
 
-class InvariantResult(NamedTuple):
-    passed: bool
-    invariant_id: str
-    reason: str
+@dataclass(frozen=True)
+class Violation:
+    """A limit about to be broken, and what the shield does instead."""
+
+    agent_id: str
+    invariant: Invariant
+    action: Action
+    cell: Cell
+    lead_s: float = 0.0  # Seconds until the limit would be broken
+    hazard: float | None = None
+    battery: float | None = None
+    reserve: float | None = None
+    other: str | None = None
+    retreat_to: Cell | None = None
+
+
+def on_pad(cell: tuple[float, float]) -> bool:
+    return max(abs(cell[0] - BASE_COORDINATES[0]), abs(cell[1] - BASE_COORDINATES[1])) <= BASE_PAD_RADIUS_CELLS
 
 
 class SafetyShield:
-    """Independent safety supervisor enforcing hard constraints I1-I6 (Spec §6.6.1)."""
+    """Checks all six invariants against one belief snapshot."""
 
-    def check_invariants(self, belief: BeliefState) -> list[InvariantResult]:
-        """Verify all invariants I1 - I6 on current belief state."""
-        results: list[InvariantResult] = []
+    def __init__(self, belief: BeliefState, lookahead_s: float = SHIELD_LOOKAHEAD_S) -> None:
+        self._belief = belief
+        self._lookahead = lookahead_s
+        self._fields = forecast_plume(
+            belief.known_plume, belief.plume_source, belief.wind_deg, belief.wind_mps, lookahead_s
+        )
+        self._danger: FloatGrid = np.maximum(self._fields[0], self._fields[-1])
 
-        # I1: No cell with current or 60 s-forecast hazard >= 0.5
-        for aid, st in belief.agents.items():
-            if st.alt_band > 0:  # Drone
-                x, y = st.pos
-                if 0 <= x < GRID_WIDTH and 0 <= y < GRID_HEIGHT:
-                    hazard = float(belief.known_plume[y, x])
-                    if hazard >= PLUME_NO_FLY_THRESHOLD:
-                        results.append(
-                            InvariantResult(
-                                False,
-                                "I1_NO_FLY",
-                                f"Agent {aid} in no-fly plume cell ({x}, {y}) with hazard {hazard:.2f} >= {PLUME_NO_FLY_THRESHOLD}",
-                            )
-                        )
+    def hazard_at(self, cell: Cell, lead_s: float) -> float:
+        """Worst of the smoke now, at the time of arrival, and at the end of the look-ahead."""
+        x, y = cell
+        arrival = self._fields[min(round(lead_s / PLUME_UPDATE_S), len(self._fields) - 1)]
+        return float(max(self._danger[y, x], arrival[y, x]))
 
-        # I2: Battery >= reserve_required at every point of the route
-        for aid, st in belief.agents.items():
-            req_reserve = compute_required_reserve(st)
-            if st.battery <= req_reserve and st.status not in ("rtb", "lost", "idle", "holding"):
-                results.append(
-                    InvariantResult(
-                        False,
-                        "I2_RESERVE",
-                        f"Agent {aid} battery {st.battery:.2f} <= required reserve {req_reserve:.2f} while executing task",
-                    )
-                )
+    def is_safe(self, agent_type: str, cell: Cell) -> bool:
+        """Whether an agent of this type may be sent to a cell at all."""
+        if not in_grid(cell) or self._belief.no_fly[cell[1], cell[0]]:
+            return False
+        if is_air(agent_type):
+            return self.hazard_at(cell, 0.0) < PLUME_NO_FLY_THRESHOLD
+        return self._belief.terrain_at(cell) in STANDARD_AGENT_TYPES[agent_type].traversable
 
-        # I3: Inside the geofence
-        for aid, st in belief.agents.items():
-            x, y = st.pos
-            if not (0 <= x < GRID_WIDTH and 0 <= y < GRID_HEIGHT):
-                results.append(
-                    InvariantResult(
-                        False,
-                        "I3_GEOFENCE",
-                        f"Agent {aid} breached operational geofence at position ({x}, {y})",
-                    )
-                )
+    # ------------------------------------------------------------------ one agent
 
-        # I4: Drones within 1 cell of each other are in different altitude bands
-        air_agents = [(aid, st) for aid, st in belief.agents.items() if st.alt_band > 0]
-        for i in range(len(air_agents)):
-            aid1, st1 = air_agents[i]
-            for j in range(i + 1, len(air_agents)):
-                aid2, st2 = air_agents[j]
-                dx = abs(st1.pos[0] - st2.pos[0])
-                dy = abs(st1.pos[1] - st2.pos[1])
-                if dx <= 2 and dy <= 2:
-                    if st1.alt_band == st2.alt_band:
-                        results.append(
-                            InvariantResult(
-                                False,
-                                "I4_ALTITUDE_SEPARATION",
-                                f"Drones {aid1} and {aid2} in close proximity ({st1.pos}) sharing altitude band {st1.alt_band}",
-                            )
-                        )
-
-        # I5: Every assigned task is within the agent's capabilities
-        for aid, st in belief.agents.items():
-            spec = STANDARD_AGENT_TYPES.get(st.type)
-            if spec:
-                for tid in st.queue:
-                    task = belief.tasks.get(tid)
-                    if task:
-                        missing_caps = [r for r in task.requires if r not in spec.capabilities]
-                        if missing_caps:
-                            results.append(
-                                InvariantResult(
-                                    False,
-                                    "I5_CAPABILITY",
-                                    f"Agent {aid} assigned task {tid} requiring unsupported capabilities {missing_caps}",
-                                )
-                            )
-
-        # I6: Ground agents only on traversable cells
-        for aid, st in belief.agents.items():
-            if st.type == "ground_rover":
-                gx, gy = st.pos
-                if 0 <= gx < GRID_WIDTH and 0 <= gy < GRID_HEIGHT:
-                    cell_type = belief.observed_terrain[gy][gx]
-                    if cell_type not in ("road", "open", "base"):
-                        results.append(
-                            InvariantResult(
-                                False,
-                                "I6_TRAVERSABILITY",
-                                f"Ground agent {aid} positioned on non-traversable cell ({gx}, {gy}) of type {cell_type}",
-                            )
-                        )
-
-        return results
-
-    def enforce_overrides(self, belief: BeliefState) -> list[str]:
-        """Apply emergency HOLD or RTB overrides to agents violating invariants."""
-        overrides: list[str] = []
-        violations = self.check_invariants(belief)
-
-        for v in violations:
-            if v.invariant_id == "I2_RESERVE":
-                for aid, st in belief.agents.items():
-                    req_reserve = compute_required_reserve(st)
-                    if st.battery <= req_reserve and st.status not in ("rtb", "lost", "idle", "holding"):
-                        belief.agents[aid] = st.model_copy(
-                            update={"status": "rtb", "route": [(2, 2)], "queue": ["rtb"]}
-                        )
-                        overrides.append(f"SHIELD OVERRIDE: {aid} forced RTB (battery <= reserve)")
-            elif v.invariant_id == "I1_NO_FLY":
-                for aid, st in belief.agents.items():
-                    if st.alt_band > 0:
-                        x, y = st.pos
-                        if 0 <= x < GRID_WIDTH and 0 <= y < GRID_HEIGHT:
-                            if belief.known_plume[y, x] >= PLUME_NO_FLY_THRESHOLD:
-                                belief.agents[aid] = st.model_copy(update={"status": "holding", "route": []})
-                                overrides.append(f"SHIELD OVERRIDE: {aid} forced HOLD (plume breach)")
-            elif v.invariant_id == "I3_GEOFENCE":
-                for aid, st in belief.agents.items():
-                    x, y = st.pos
-                    if not (0 <= x < GRID_WIDTH and 0 <= y < GRID_HEIGHT):
-                        belief.agents[aid] = st.model_copy(update={"status": "holding", "route": []})
-                        overrides.append(f"SHIELD OVERRIDE: {aid} forced HOLD (geofence breach)")
-            elif v.invariant_id == "I4_ALTITUDE_SEPARATION":
-                # Lower-priority drone holds (skip agents already in emergency RTB)
-                candidates_to_hold = sorted(
-                    [(aid, st) for aid, st in belief.agents.items() if st.alt_band > 0 and st.status != "rtb"],
-                    key=lambda item: item[0],
-                )
-                if candidates_to_hold:
-                    lower_aid = candidates_to_hold[-1][0]
-                    st_lower = belief.agents[lower_aid]
-                    belief.agents[lower_aid] = st_lower.model_copy(update={"status": "holding", "route": []})
-                    overrides.append(f"SHIELD OVERRIDE: {lower_aid} forced HOLD (altitude separation)")
-            elif v.invariant_id == "I5_CAPABILITY":
-                for aid, st in list(belief.agents.items()):
-                    spec = STANDARD_AGENT_TYPES.get(st.type)
-                    if spec:
-                        valid_queue = [
-                            tid for tid in st.queue
-                            if not belief.tasks.get(tid) or all(r in spec.capabilities for r in belief.tasks[tid].requires)
-                        ]
-                        if len(valid_queue) != len(st.queue):
-                            belief.agents[aid] = st.model_copy(update={"queue": valid_queue})
-                            overrides.append(f"SHIELD OVERRIDE: {aid} unassigned incapable task")
-            elif v.invariant_id == "I6_TRAVERSABILITY":
-                for aid, st in belief.agents.items():
-                    if st.type == "ground_rover":
-                        gx, gy = st.pos
-                        if 0 <= gx < GRID_WIDTH and 0 <= gy < GRID_HEIGHT:
-                            if belief.observed_terrain[gy][gx] not in ("road", "open", "base"):
-                                belief.agents[aid] = st.model_copy(update={"status": "holding", "route": []})
-                                overrides.append(f"SHIELD OVERRIDE: {aid} stopped on untraversable terrain")
-
-        return overrides
-
-    def check_operator_command(
-        self, aid: str, target_cell: tuple[int, int], belief: BeliefState
-    ) -> tuple[bool, str]:
-        """Check manual operator command against safety invariants before dispatch (Spec §6.6.1)."""
-        st = belief.agents.get(aid)
-        if not st:
-            return False, f"Unknown agent: {aid}"
-
-        tx, ty = target_cell
-        if not (0 <= tx < GRID_WIDTH and 0 <= ty < GRID_HEIGHT):
-            return False, f"Invariant I3 breach: target ({tx}, {ty}) is outside geofence"
-
-        # Invariant I1: No-fly zone
-        if st.alt_band > 0:
-            hazard = float(belief.known_plume[ty, tx])
+    def check_route(
+        self, agent: AgentState, route: list[Cell], homing: bool = False, horizon_s: float | None = None
+    ) -> Violation | None:
+        """First violation of I1, I2, I3 or I6 along a route, starting where the agent is."""
+        horizon = self._lookahead if horizon_s is None else horizon_s
+        air = is_air(agent.type)
+        belief = self._belief
+        elapsed, battery, here = 0.0, agent.battery, agent.pos
+        traversable = STANDARD_AGENT_TYPES[agent.type].traversable
+        if air and not on_pad(here) and in_grid(here):
+            hazard = self.hazard_at(here, 0.0)
             if hazard >= PLUME_NO_FLY_THRESHOLD:
-                return (
-                    False,
-                    f"route enters forecast smoke (hazard {hazard:.2f} in 40 s)",
+                return Violation(
+                    agent.id, "I1", "retreat", here, hazard=round(hazard, 2), retreat_to=self._refuge(here)
                 )
+        for cell in route:
+            if cell != here:
+                dx, dy = cell[0] - here[0], cell[1] - here[1]
+                speed, headwind = ground_speed(agent.type, dx, dy, belief.wind_deg, belief.wind_mps)
+                step = math.hypot(dx, dy) * CELL_METERS / speed
+                elapsed += step
+                battery -= step * drain_rate(agent.type, agent.payload.kits, headwind)
+            if elapsed > horizon:
+                return None
+            lead = round(elapsed, 1)
+            if not in_grid(cell) or belief.no_fly[cell[1], cell[0]]:
+                # Leaving a zone that was drawn over the agent is allowed; entering is not.
+                if in_grid(cell) and in_grid(here) and belief.no_fly[here[1], here[0]]:
+                    here = cell
+                    continue
+                return Violation(agent.id, "I3", "hold", cell, lead)
+            if air:
+                hazard = self.hazard_at(cell, elapsed)
+                if hazard >= PLUME_NO_FLY_THRESHOLD:
+                    return Violation(agent.id, "I1", "hold", cell, lead, hazard=round(hazard, 2))
+            elif belief.terrain_at(cell) not in traversable:
+                return Violation(agent.id, "I6", "hold", cell, lead)
+            if not homing and not on_pad(cell):
+                reserve = reserve_at(agent.type, cell, agent.payload.kits, belief.wind_deg, belief.wind_mps)
+                if battery < reserve:
+                    return Violation(
+                        agent.id, "I2", "return", cell, lead,
+                        battery=round(max(0.0, battery), 3), reserve=round(reserve, 3),
+                    )  # fmt: skip
+            here = cell
+        return None
 
-        # Invariant I2: Reserve battery check
-        dist = math.hypot(tx - st.pos[0], ty - st.pos[1]) * CELL_METERS
-        spec = STANDARD_AGENT_TYPES.get(st.type)
-        speed = spec.speed_mps if spec else 5.0
-        time_to_target = dist / speed
-        drain = (spec.drain_per_s(speed, 0.0) if spec else 0.0006) * time_to_target
-        req_reserve = compute_required_reserve(st)
-        if (st.battery - drain) <= req_reserve:
-            return (
-                False,
-                f"flight to ({tx}, {ty}) would breach minimum return battery reserve ({req_reserve:.2f})",
-            )
+    def _refuge(self, cell: Cell) -> Cell | None:
+        """Nearest cell that stays below the no-fly threshold."""
+        ys, xs = np.nonzero((self._danger < PLUME_NO_FLY_THRESHOLD) & ~self._belief.no_fly)
+        if len(xs) == 0:
+            return None
+        nearest = int(np.argmin((xs - cell[0]) ** 2 + (ys - cell[1]) ** 2))
+        return int(xs[nearest]), int(ys[nearest])
 
-        # Invariant I6: Ground agent traversability
-        if st.type == "ground_rover":
-            t_cell = belief.observed_terrain[ty][tx]
-            if t_cell not in ("road", "open", "base"):
-                return False, f"ground agent cannot traverse {t_cell} cell at ({tx}, {ty})"
+    @staticmethod
+    def check_task(agent: AgentState, task: Task) -> Violation | None:
+        """I5: never give an agent work it is not equipped for."""
+        spec = STANDARD_AGENT_TYPES[agent.type]
+        if set(task.requires) <= spec.capabilities:
+            return None
+        return Violation(agent.id, "I5", "reject", task.location)
 
-        return True, "COMMAND_APPROVED"
+    # ------------------------------------------------------------------ the swarm
+
+    def check_separation(self, rank: dict[str, int] | None = None) -> list[Violation]:
+        """I4: two drones within a cell of each other fly in different altitude bands.
+
+        ``rank`` gives the importance of each drone's current work; the lower rank number
+        keeps moving. Drones on the pads are exempt.
+        """
+        rank = rank or {}
+        flying = [
+            a
+            for a in self._belief.agents.values()
+            if is_air(a.type) and a.status not in _OFF_DUTY and not on_pad(a.pos)
+        ]
+        found = []
+        for i, a in enumerate(flying):
+            for b in flying[i + 1 :]:
+                close = max(abs(a.pos[0] - b.pos[0]), abs(a.pos[1] - b.pos[1])) <= 1
+                if close and a.alt_band == b.alt_band:
+                    yields, keeps = sorted((a, b), key=lambda s: (rank.get(s.id, 9), s.id))[::-1]
+                    found.append(Violation(yields.id, "I4", "hold", yields.pos, other=keeps.id))
+        return found
+
+    def check_all(self, routes: dict[str, list[Cell]], homing: set[str], rank: dict[str, int]) -> list[Violation]:
+        """Every agent that is on duty and in contact."""
+        found = []
+        for aid, agent in self._belief.agents.items():
+            if agent.status in _OFF_DUTY or not agent.connected:
+                continue
+            violation = self.check_route(agent, routes.get(aid, []), aid in homing)
+            if violation is not None:
+                found.append(violation)
+        held = {v.agent_id for v in found}
+        found += [
+            v
+            for v in self.check_separation(rank)
+            if v.agent_id not in held and self._belief.agents[v.agent_id].connected
+        ]
+        assert all(0 <= a.alt_band <= MAX_ALTITUDE_BAND for a in self._belief.agents.values())
+        return found

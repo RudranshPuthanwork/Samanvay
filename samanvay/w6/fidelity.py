@@ -1,67 +1,45 @@
-"""Mechanical explanation fidelity test (W6, Spec §6.7.2).
+"""Fidelity check (Spec 6.7.2): every number in an explanation is in its record.
 
-Validates that contrastive explanations accurately report the recorded metrics
-and candidate identifiers from the underlying DecisionRecord and Forecast.
-Every number in a generated explanation is parsed back and compared with the record it came from.
+The text is stripped of names that contain digits, such as ``Scout-1``. Each number left
+must equal a recorded fact, as written or as a percentage, to the precision shown.
 """
 
 import re
 from typing import Any
-from samanvay.core.models import DecisionClassification, DecisionRecord, Forecast
+
+from samanvay.core.models import DecisionRecord
+
+_NUMBER = re.compile(r"(?<![\w.])[-+]?\d+(?:\.\d+)?( %)?")
+_CONFIDENCE = "95 % interval"  # A fixed part of the wording, not a recorded value
 
 
-def extract_numbers_from_text(text: str) -> list[float]:
-    """Extract all integer and floating point numbers (including percentages and +/- signs) from text."""
-    # Match numbers like +0.31, -0.40, 95, 0.18, 3%, 22%
-    tokens = re.findall(r"[-+]?\d*\.?\d+", text)
-    nums: list[float] = []
-    for t in tokens:
-        try:
-            nums.append(float(t))
-        except ValueError:
-            continue
-    return nums
+def _numeric(facts: dict[str, Any]) -> list[float]:
+    return [float(v) for v in facts.values() if isinstance(v, (int, float)) and not isinstance(v, bool)]
 
 
-def check_explanation_fidelity(
-    record: DecisionRecord,
-    expected_numbers: list[float] | None = None,
-    forecast: Forecast | None = None,
-) -> tuple[bool, str]:
-    """Mechanically verify that explanation text aligns with recorded numeric facts and classification tone."""
-    exp = record.explanation
-    if not exp or len(exp.strip()) == 0:
-        return False, "Explanation text cannot be empty"
-
-    # Check classification tags
-    if record.classification == DecisionClassification.SAFETY or record.classification == "SAFETY":
-        if "Refused" not in exp and "Safety shield" not in exp and "SAFETY" not in exp and "override" not in exp:
-            return False, f"SAFETY decision record must state shield/safety override: '{exp}'"
-
-    if record.classification == DecisionClassification.VALUE or record.classification == "VALUE":
-        if "trade-off" not in exp and "Pareto" not in exp and "VALUE" not in exp and "trade differently" not in exp:
-            return False, f"VALUE decision record must cite trade-off or Pareto escalation: '{exp}'"
-
-    if record.classification == DecisionClassification.FACT or record.classification == "FACT":
-        if "Switched" not in exp and "Assigned" not in exp and "FACT" not in exp and "Executed" not in exp and "Verification" not in exp:
-            return False, f"FACT decision record must follow deterministic FACT phrasing: '{exp}'"
-
-    # Check chosen option appears in explanation if specified
-    if record.chosen and record.chosen in ("P-repair", "P-current", "plan B", "cargo-1", "rover-1"):
-        if record.chosen not in exp:
-            return False, f"Expected chosen '{record.chosen}' in explanation: '{exp}'"
-
-    # Verify numbers if expected_numbers provided
-    if expected_numbers is not None:
-        extracted = extract_numbers_from_text(exp)
-        for expected in expected_numbers:
-            # Check if expected number exists in extracted numbers within rounding tolerance
-            found = any(abs(extracted_num - expected) < 0.05 for extracted_num in extracted)
-            if not found:
-                return False, f"Expected numeric value {expected} not found in extracted numbers {extracted} from '{exp}'"
-
-    return True, "Explanation verified faithful"
+def unsupported_numbers(text: str, facts: dict[str, Any]) -> list[str]:
+    """Numbers in the text that no fact accounts for."""
+    text = text.replace(_CONFIDENCE, "")
+    names = [str(v) for v in facts.values() if isinstance(v, str)]
+    for name in sorted(names, key=len, reverse=True):
+        text = text.replace(name, " ")
+    values = _numeric(facts)
+    missing = []
+    for match in _NUMBER.finditer(text):
+        shown = match.group().replace(" %", "")
+        places = len(shown.partition(".")[2])
+        scale = 100.0 if match.group(1) else 1.0
+        tolerance = 0.5 * 10.0**-places + 1e-6
+        if not any(abs(value * scale - float(shown)) <= tolerance for value in values):
+            missing.append(match.group())
+    return missing
 
 
-# Backward compatibility alias
-test_explanation_fidelity = check_explanation_fidelity
+def check_fidelity(record: DecisionRecord) -> tuple[bool, str]:
+    """Whether the explanation of a record says only what the record holds."""
+    if not record.explanation.strip():
+        return False, "The explanation is empty"
+    missing = unsupported_numbers(record.explanation, record.facts)
+    if missing:
+        return False, f"Not in the record: {', '.join(missing)}"
+    return True, "Every number is in the record"
