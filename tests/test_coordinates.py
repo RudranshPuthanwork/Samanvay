@@ -8,8 +8,10 @@ Verifies:
 
 import json
 from pathlib import Path
+
 import pytest
 from shapely.geometry import Point, Polygon
+
 from samanvay.core.coords import ZoneTransform
 
 
@@ -23,25 +25,25 @@ def test_zone_corners_roundtrip_within_one_centimeter(vile_parle_transform):
     """Spec §4: Corners of a zone round-trip within 1 cm."""
     zt = vile_parle_transform
     corners = [
-        (0.0, 0.0),          # NW
-        (64.0, 0.0),         # NE
-        (64.0, 48.0),        # SE
-        (0.0, 48.0),         # SW
-        (32.0, 24.0),        # Center
+        (0.0, 0.0),  # NW
+        (64.0, 0.0),  # NE
+        (64.0, 48.0),  # SE
+        (0.0, 48.0),  # SW
+        (32.0, 24.0),  # Center
     ]
 
     for gx, gy in corners:
         # 1. Grid -> UTM
         e, n = zt.grid_to_utm(gx, gy)
-        
+
         # 2. UTM -> Lon/Lat
         lon, lat = zt.utm_to_lonlat(e, n)
-        
+
         # 3. Direct grid -> Lon/Lat equivalence
         d_lon, d_lat = zt.grid_to_lonlat(gx, gy)
         assert abs(lon - d_lon) < 1e-9
         assert abs(lat - d_lat) < 1e-9
-        
+
         # 4. Lon/Lat -> UTM
         e_rt, n_rt = zt.lonlat_to_utm(lon, lat)
         error_utm_m = ((e - e_rt) ** 2 + (n - n_rt) ** 2) ** 0.5
@@ -103,10 +105,12 @@ def test_drone_at_cell_center_appears_over_correct_building():
                 if len(coords_grid) >= 3 and Polygon(coords_grid).area > 1.0:
                     poly_b_grid = Polygon(coords_grid)
                     centroid_gx, centroid_gy = poly_b_grid.centroid.x, poly_b_grid.centroid.y
-                    
+
                     # Drone placed at building centroid
                     d_lon, d_lat = zt.grid_to_lonlat(centroid_gx, centroid_gy)
                     poly_b_ll = Polygon([zt.grid_to_lonlat(gx, gy) for gx, gy in coords_grid])
-                    
-                    assert poly_b_ll.contains(Point(d_lon, d_lat)) or poly_b_ll.buffer(1e-6).contains(Point(d_lon, d_lat))
+
+                    assert poly_b_ll.contains(Point(d_lon, d_lat)) or poly_b_ll.buffer(1e-6).contains(
+                        Point(d_lon, d_lat)
+                    )
                     break
