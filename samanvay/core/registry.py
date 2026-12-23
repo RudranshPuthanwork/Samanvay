@@ -1,8 +1,16 @@
-"""Agent and task type registry implementing standard SAMANVAY assets (Spec §6.1.2).
+"""Standard agent types (Spec 6.1.2). All values are [ASSUMPTION], not hardware claims.
+
+Capabilities name what a task may require:
+
+- ``aerial_search``: sweep a sub-sector from the air
+- ``verify``: take a close look at a detection
+- ``deliver``: hand over a medical kit
+- ``relay``: hover as a radio relay
 """
 
 from typing import Final
-from samanvay.core.extensibility import AgentTypeSpec, SensorModel, TaskTypeSpec
+
+from samanvay.core.extensibility import AgentTypeSpec, SensorModel
 
 
 def _scout_drain(speed: float, payload: float) -> float:
@@ -29,7 +37,7 @@ def _relay_drain(speed: float, payload: float) -> float:
 STANDARD_AGENT_TYPES: Final[dict[str, AgentTypeSpec]] = {
     "scout_drone": AgentTypeSpec(
         id="scout_drone",
-        capabilities=frozenset({"move_air", "search_sensor", "high_band", "low_band"}),
+        capabilities=frozenset({"move_air", "aerial_search", "verify"}),
         traversable=frozenset({"road", "open", "building", "rubble", "water", "base"}),
         speed_mps=8.0,
         drain_per_s=_scout_drain,
@@ -40,7 +48,7 @@ STANDARD_AGENT_TYPES: Final[dict[str, AgentTypeSpec]] = {
     ),
     "cargo_drone": AgentTypeSpec(
         id="cargo_drone",
-        capabilities=frozenset({"move_air", "carry_payload", "deliver_medkit"}),
+        capabilities=frozenset({"move_air", "deliver"}),
         traversable=frozenset({"road", "open", "building", "rubble", "water", "base"}),
         speed_mps=5.0,
         drain_per_s=_cargo_drain,
@@ -51,7 +59,7 @@ STANDARD_AGENT_TYPES: Final[dict[str, AgentTypeSpec]] = {
     ),
     "ground_rover": AgentTypeSpec(
         id="ground_rover",
-        capabilities=frozenset({"move_ground", "search_sensor", "carry_payload", "verify_survivor", "deliver_medkit"}),
+        capabilities=frozenset({"move_ground", "verify", "deliver"}),
         traversable=frozenset({"road", "open", "base"}),  # Cannot cross rubble or water
         speed_mps=1.5,
         drain_per_s=_rover_drain,
@@ -62,7 +70,7 @@ STANDARD_AGENT_TYPES: Final[dict[str, AgentTypeSpec]] = {
     ),
     "relay_drone": AgentTypeSpec(
         id="relay_drone",
-        capabilities=frozenset({"move_air", "radio_relay", "hover"}),
+        capabilities=frozenset({"move_air", "relay"}),
         traversable=frozenset({"road", "open", "building", "rubble", "water", "base"}),
         speed_mps=6.0,
         drain_per_s=_relay_drain,
@@ -72,3 +80,18 @@ STANDARD_AGENT_TYPES: Final[dict[str, AgentTypeSpec]] = {
         sensor=None,
     ),
 }
+
+# A scout flying a low pass (ASR 2 sweeps and verification) sees less ground, more reliably.
+LOW_PASS_SENSOR: Final[SensorModel] = SensorModel(footprint_radius=1, p_detect=0.90, p_false_alarm=0.001)
+
+
+def sensor_for(type_id: str, low_pass: bool) -> SensorModel | None:
+    """Sensor model an agent type uses for a normal or a low pass."""
+    spec = STANDARD_AGENT_TYPES[type_id]
+    if spec.sensor is not None and low_pass and "move_air" in spec.capabilities:
+        return LOW_PASS_SENSOR
+    return spec.sensor
+
+
+def is_air(type_id: str) -> bool:
+    return "move_air" in STANDARD_AGENT_TYPES[type_id].capabilities

@@ -1,24 +1,33 @@
-"""Ground truth world state for SAMANVAY simulation and evaluation (Spec §5.3.1, §6.1).
+"""Ground truth of the simulated world (Spec 5.3.1, 6.1).
 
-CRITICAL FIREWALL RULE (§5.4):
-This module represents hidden ground truth and MUST ONLY be imported by
-`samanvay.sim` and `samanvay.eval`. Planning, Foresight, Comms, and UI modules
-must NEVER import this module.
+Firewall rule (Spec 5.4): only ``samanvay.sim`` and ``samanvay.eval`` may import this
+module. Planning, Foresight, comms, the shield, the server and the UI never do.
 """
 
 from dataclasses import dataclass, field
+
 import numpy as np
+from numpy.typing import NDArray
+
+from samanvay.core.constants import GRID_HEIGHT, GRID_WIDTH
+from samanvay.core.messages import PlanUpload
+from samanvay.core.models import ScheduledEventManifest
+
+
+def _grid() -> NDArray[np.float64]:
+    return np.zeros((GRID_HEIGHT, GRID_WIDTH), dtype=np.float64)
 
 
 @dataclass
 class SurvivorTruth:
     id: str
     cell: tuple[int, int]
-    urgency: str  # "critical", "serious", "stable"
+    urgency: str
     discovered: bool = False
     aided: bool = False
     t_discovered: float | None = None
     t_aided: float | None = None
+    aided_by: str | None = None
 
 
 @dataclass
@@ -27,39 +36,46 @@ class AgentTruth:
     type_id: str
     pos: tuple[float, float]
     alt_band: int
-    battery: float  # 0.0 to 1.0
-    drain_rate: float
+    battery: float = 1.0
+    kits: int = 0
+    active: bool = True  # False after a propulsion failure
+    lost: bool = False
     connected: bool = True
-    active: bool = True
-    carrying: list[str] = field(default_factory=list)
     comms_denied_until: float = 0.0
+    silent_since: float | None = None
+
+    # Onboard execution state
+    plan: PlanUpload | None = None
+    leg_index: int = 0
+    waypoint_index: int = 0
+    dwell_left: float = 0.0
+    dwelling: bool = False
+    verify_posterior: float = 0.0
+    verify_urgency: str | None = None
+    going_home: bool = False
+    holding: bool = False
+    base_time: float = 0.0
+    next_detour_t: float = 0.0
+
+    @property
+    def cell(self) -> tuple[int, int]:
+        return round(self.pos[0]), round(self.pos[1])
 
 
 @dataclass
 class TruthWorld:
-    """Complete ground-truth state of the disaster environment."""
     scenario_id: str
     seed: int
-    grid_size: tuple[int, int] = (64, 48)
-    cell_m: float = 10.0
+    base_terrain: list[list[str]]
+    realized_terrain: list[list[str]]
+    epicentre: tuple[int, int]
+    intensity_field: NDArray[np.float64]
+    collapsed_buildings: set[tuple[int, int]]
+    plume_source: tuple[int, int]
+    wind_deg: float
+    wind_mps: float
+    survivors: dict[str, SurvivorTruth]
+    agents: dict[str, AgentTruth]
+    stochastic_events: list[ScheduledEventManifest]
+    plume_grid: NDArray[np.float64] = field(default_factory=_grid)
     t: float = 0.0
-
-    # Terrains: "road", "open", "building", "rubble", "water", "base"
-    base_terrain: list[list[str]] = field(default_factory=list)
-    realized_terrain: list[list[str]] = field(default_factory=list)
-
-    # Earthquake & Damage
-    epicentre: tuple[int, int] = (10, 40)
-    intensity_field: np.ndarray = field(default_factory=lambda: np.zeros((48, 64), dtype=np.float32))
-    collapsed_buildings: set[tuple[int, int]] = field(default_factory=set)
-    rubble_cells: set[tuple[int, int]] = field(default_factory=set)
-
-    # Chemical Plume
-    plume_source: tuple[int, int] = (30, 20)
-    wind_deg: float = 225.0
-    wind_mps: float = 4.0
-    plume_grid: np.ndarray = field(default_factory=lambda: np.zeros((48, 64), dtype=np.float32))
-
-    # Agents & Survivors
-    survivors: dict[str, SurvivorTruth] = field(default_factory=dict)
-    agents: dict[str, AgentTruth] = field(default_factory=dict)

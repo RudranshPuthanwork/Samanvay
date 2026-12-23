@@ -3,37 +3,39 @@
 Enables dropping in new agent types and task types without modifying core planners.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, Protocol
+from typing import Protocol
+
 from samanvay.core.models import AgentState, Event
 
 
 @dataclass(frozen=True)
 class SensorModel:
     footprint_radius: int  # Radius in grid cells
-    p_detect: float        # e.g., 0.75 - 0.98
-    p_false_alarm: float   # e.g., 0.0005 - 0.003
+    p_detect: float  # e.g., 0.75 - 0.98
+    p_false_alarm: float  # e.g., 0.0005 - 0.003
 
 
 @dataclass(frozen=True)
 class AgentTypeSpec:
-    id: str                         # e.g., "scout_drone", "cargo_drone", "ground_rover", "relay_drone"
-    capabilities: frozenset[str]    # {"move_air", "search_sensor", "carry_medkit"}
-    traversable: frozenset[str]     # {"road", "open", "building", "rubble", "water"}
+    id: str  # e.g., "scout_drone", "cargo_drone", "ground_rover", "relay_drone"
+    capabilities: frozenset[str]  # {"move_air", "search_sensor", "carry_medkit"}
+    traversable: frozenset[str]  # {"road", "open", "building", "rubble", "water"}
     speed_mps: float
     drain_per_s: Callable[[float, float], float]  # (speed, payload) -> battery fraction per s
-    drain_cv: float                 # Coefficient of variation for Foresight MC rollouts
+    drain_cv: float  # Coefficient of variation for Foresight MC rollouts
     radio_range_m: float
     payload_capacity: int
-    sensor: SensorModel | None      # Sensor model if equipped
+    sensor: SensorModel | None  # Sensor model if equipped
 
 
 @dataclass(frozen=True)
 class TaskTypeSpec:
-    id: str                         # "SEARCH", "VERIFY", "DELIVER", "RELAY", "RTB"
+    id: str  # "SEARCH", "VERIFY", "DELIVER", "RELAY", "RTB"
     requires: frozenset[str]
     duration_s: Callable[[AgentTypeSpec], float]
-    value: Callable[[dict, float], float]  # ESA contribution if completed at time t
+    value: Callable[[dict[str, float], float], float]  # ESA if completed at time t
     exclusive: bool
 
 

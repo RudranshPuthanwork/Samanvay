@@ -9,7 +9,7 @@ All transforms maintain millimeter-level roundtrip fidelity (< 0.001 m).
 """
 
 from dataclasses import dataclass
-from typing import Tuple
+
 from pyproj import Transformer
 from shapely.geometry import Point, Polygon
 
@@ -23,6 +23,7 @@ _to_ll = Transformer.from_crs(EPSG_UTM43N, EPSG_WGS84, always_xy=True)
 @dataclass(frozen=True)
 class ZoneTransform:
     """Rigorous metric projection for a 64x48 simulation zone."""
+
     center_lon: float
     center_lat: float
     cell_m: float = 10.0
@@ -30,7 +31,7 @@ class ZoneTransform:
     grid_h: int = 48
 
     @property
-    def center_utm(self) -> Tuple[float, float]:
+    def center_utm(self) -> tuple[float, float]:
         east, north = _to_utm.transform(self.center_lon, self.center_lat)
         return (east, north)
 
@@ -54,7 +55,7 @@ class ZoneTransform:
         _, cn = self.center_utm
         return cn - (self.grid_h * self.cell_m) / 2.0
 
-    def grid_to_utm(self, gx: float, gy: float) -> Tuple[float, float]:
+    def grid_to_utm(self, gx: float, gy: float) -> tuple[float, float]:
         """Convert simulation grid coordinate to UTM Zone 43N (meters).
         gx: 0 is West, grid_w is East.
         gy: 0 is North, grid_h is South.
@@ -63,28 +64,28 @@ class ZoneTransform:
         northing = self.max_north - gy * self.cell_m
         return (easting, northing)
 
-    def utm_to_grid(self, easting: float, northing: float) -> Tuple[float, float]:
+    def utm_to_grid(self, easting: float, northing: float) -> tuple[float, float]:
         """Convert UTM Zone 43N coordinates (meters) to simulation grid."""
         gx = (easting - self.min_east) / self.cell_m
         gy = (self.max_north - northing) / self.cell_m
         return (gx, gy)
 
-    def utm_to_lonlat(self, easting: float, northing: float) -> Tuple[float, float]:
+    def utm_to_lonlat(self, easting: float, northing: float) -> tuple[float, float]:
         """Convert UTM Zone 43N to WGS84 (lon, lat)."""
         lon, lat = _to_ll.transform(easting, northing)
         return (lon, lat)
 
-    def lonlat_to_utm(self, lon: float, lat: float) -> Tuple[float, float]:
+    def lonlat_to_utm(self, lon: float, lat: float) -> tuple[float, float]:
         """Convert WGS84 (lon, lat) to UTM Zone 43N."""
         east, north = _to_utm.transform(lon, lat)
         return (east, north)
 
-    def grid_to_lonlat(self, gx: float, gy: float) -> Tuple[float, float]:
+    def grid_to_lonlat(self, gx: float, gy: float) -> tuple[float, float]:
         """Direct conversion: grid cell (gx, gy) -> WGS84 (lon, lat)."""
         e, n = self.grid_to_utm(gx, gy)
         return self.utm_to_lonlat(e, n)
 
-    def lonlat_to_grid(self, lon: float, lat: float) -> Tuple[float, float]:
+    def lonlat_to_grid(self, lon: float, lat: float) -> tuple[float, float]:
         """Direct conversion: WGS84 (lon, lat) -> grid cell (gx, gy)."""
         e, n = self.lonlat_to_utm(lon, lat)
         return self.utm_to_grid(e, n)
@@ -102,12 +103,16 @@ class ZoneTransform:
             "north": max(nw_lat, ne_lat),
         }
 
-    def contains_point_grid(self, building_poly_grid: list[Tuple[float, float]], drone_gx: float, drone_gy: float) -> bool:
+    def contains_point_grid(
+        self, building_poly_grid: list[tuple[float, float]], drone_gx: float, drone_gy: float
+    ) -> bool:
         """Check if drone at (drone_gx, drone_gy) is inside a building footprint in grid coords."""
         poly = Polygon(building_poly_grid)
-        return poly.contains(Point(drone_gx, drone_gy))
+        return bool(poly.contains(Point(drone_gx, drone_gy)))
 
-    def contains_point_lonlat(self, building_poly_lonlat: list[Tuple[float, float]], drone_lon: float, drone_lat: float) -> bool:
+    def contains_point_lonlat(
+        self, building_poly_lonlat: list[tuple[float, float]], drone_lon: float, drone_lat: float
+    ) -> bool:
         """Check if drone at (drone_lon, drone_lat) is inside a building footprint in geographic coords."""
         poly = Polygon(building_poly_lonlat)
-        return poly.contains(Point(drone_lon, drone_lat))
+        return bool(poly.contains(Point(drone_lon, drone_lat)))

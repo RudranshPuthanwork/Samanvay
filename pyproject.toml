@@ -1,0 +1,21 @@
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["node_modules", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "BLE"]
+ignore = [
+    "UP007",   # Union in a discriminated pydantic type reads better spelled out
+    "UP042",   # StrEnum would change how enums render in stored logs
+    "B905",    # zip lengths are checked where they matter
+]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+packages = ["samanvay"]
+
+[[tool.mypy.overrides]]
+module = ["scipy.*", "shapely.*", "pyproj.*"]
+ignore_missing_imports = true

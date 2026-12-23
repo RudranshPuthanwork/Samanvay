@@ -1,8 +1,8 @@
 [importlinter]
 root_package = samanvay
 
-[importlinter:contract:truth-belief-firewall]
-name = Truth / Belief Isolation Firewall
+[importlinter:contract:firewall]
+name = Planning never reaches ground truth, not even indirectly
 type = forbidden
 source_modules =
     samanvay.w1
@@ -11,6 +11,54 @@ source_modules =
     samanvay.w4
     samanvay.w5
     samanvay.w6
+forbidden_modules =
+    samanvay.core.truth
+    samanvay.sim
+
+[importlinter:contract:run-firewall]
+name = The mission loop and the server talk to the simulator, never to ground truth
+type = forbidden
+source_modules =
+    samanvay.run
     samanvay.server
 forbidden_modules =
     samanvay.core.truth
+allow_indirect_imports = True
+
+[importlinter:contract:shield]
+name = The safety shield does not depend on the planner or on Foresight
+type = forbidden
+source_modules =
+    samanvay.w5.shield
+forbidden_modules =
+    samanvay.w2
+    samanvay.w3
+    samanvay.w4
+    samanvay.run
+
+[importlinter:contract:core]
+name = Core depends on nothing above it
+type = forbidden
+source_modules =
+    samanvay.core
+forbidden_modules =
+    samanvay.w1
+    samanvay.w2
+    samanvay.w3
+    samanvay.w4
+    samanvay.w5
+    samanvay.w6
+    samanvay.sim
+    samanvay.run
+    samanvay.server
+
+[importlinter:contract:workstreams]
+name = Workstreams import core and never each other
+type = independence
+modules =
+    samanvay.w1
+    samanvay.w2
+    samanvay.w3
+    samanvay.w4
+    samanvay.w5
+    samanvay.w6

@@ -1,17 +1,21 @@
-"""Frozen inter-module schema definitions for SAMANVAY v2.0 (Spec §5.3).
+"""Inter-module schemas (Spec 5.3), version 2.1.
 
-All models validate with Pydantic v2 and represent serializable contracts
-across Python workstreams, the WebSocket connection, and the storage layer.
+Changes from 2.0 are listed in ``docs/adr/0009-schema-2-1.md``. Every message that
+crosses a module, the WebSocket or the disk is one of these models.
 """
 
 from enum import Enum
-from typing import Any, Literal
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Annotated, Any, Final, Literal, Union
+
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+
+SCHEMA_VERSION: Final[str] = "2.1.0"
 
 
 # -----------------------------------------------------------------------------
 # Enums
 # -----------------------------------------------------------------------------
+
 
 class EventOrigin(str, Enum):
     SIMULATED = "simulated"
@@ -30,6 +34,14 @@ class EventType(str, Enum):
     AGENT_FAILURE = "AGENT_FAILURE"
     LEASE_EXPIRED = "LEASE_EXPIRED"
     SURVIVOR_AIDED = "SURVIVOR_AIDED"
+    SURVIVOR_CONFIRMED = "SURVIVOR_CONFIRMED"
+    FALSE_ALARM_CLOSED = "FALSE_ALARM_CLOSED"
+    TASK_DONE = "TASK_DONE"
+    BLOCKAGE = "BLOCKAGE"
+    AGENT_LOST = "AGENT_LOST"
+    DUPLICATE_WORK = "DUPLICATE_WORK"
+    MISSION_STARTED = "MISSION_STARTED"
+    MISSION_ENDED = "MISSION_ENDED"
 
 
 class PriorityClass(str, Enum):
@@ -66,10 +78,8 @@ class DecisionKind(str, Enum):
     ESCALATE = "ESCALATE"
     SHIELD_OVERRIDE = "SHIELD_OVERRIDE"
     LEASE_EXPIRE = "LEASE_EXPIRE"
-    TASK_CLOSED = "TASK_CLOSED"
-    DISPATCH = "DISPATCH"
-    SHIELD_REFUSAL = "SHIELD_REFUSAL"
-    POLICY_CHOICE = "POLICY_CHOICE"
+    POLICY_SET = "POLICY_SET"
+    OPERATOR_ORDER = "OPERATOR_ORDER"
 
 
 class DecisionClassification(str, Enum):
@@ -82,6 +92,7 @@ class DecisionClassification(str, Enum):
 # -----------------------------------------------------------------------------
 # 5.3.1 ScenarioManifest
 # -----------------------------------------------------------------------------
+
 
 class MapManifest(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -131,14 +142,15 @@ class ScenarioManifest(BaseModel):
     survivors: list[SurvivorManifest]
     plume: PlumeManifest
     scheduled_events: list[ScheduledEventManifest] = Field(default_factory=list)
-    agents: list[str] = Field(
-        default_factory=lambda: ["scout-1", "scout-2", "cargo-1", "rover-1", "relay-1"]
-    )
+    agents: list[str] = Field(default_factory=lambda: ["scout-1", "scout-2", "cargo-1", "rover-1", "relay-1"])
 
 
 # -----------------------------------------------------------------------------
 # 5.3.2 AgentState
 # -----------------------------------------------------------------------------
+
+AgentStatus = Literal["idle", "executing", "holding", "rtb", "charging", "unknown", "lost", "failed"]
+
 
 class Lease(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -151,6 +163,10 @@ class Payload(BaseModel):
     capacity: int = 0
     carrying: list[str] = Field(default_factory=list)
 
+    @property
+    def kits(self) -> int:
+        return len(self.carrying)
+
 
 class AgentState(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -160,8 +176,8 @@ class AgentState(BaseModel):
     alt_band: int = 0  # 0 for ground, 1-3 for air
     battery: float = 1.0  # 0.0 to 1.0
     drain_rate_est: float = 0.0007
-    reserve_required: float = 0.15
-    status: Literal["idle", "executing", "holding", "rtb", "lost", "failed"] = "idle"
+    reserve_required: float = 0.05
+    status: AgentStatus = "idle"
     connected: bool = True
     last_heard_t: float = 0.0
     lease: Lease | None = None
@@ -171,9 +187,23 @@ class AgentState(BaseModel):
     queue: list[str] = Field(default_factory=list)
 
 
+class Leg(BaseModel):
+    """One step of an agent's committed plan: fly or drive the waypoints, then do the work."""
+
+    model_config = ConfigDict(frozen=True)
+    task_id: str
+    kind: Literal["SEARCH", "VERIFY", "DELIVER", "RELAY", "RTB", "GOTO"]
+    waypoints: list[tuple[int, int]]
+    dwell_s: float = 0.0
+    target: tuple[int, int] | None = None  # Cell the work applies to (VERIFY, DELIVER)
+    prior: float = 0.0  # VERIFY: belief when the task was planned
+    low_pass: bool = False  # Slower, closer look: smaller footprint, better sensor
+
+
 # -----------------------------------------------------------------------------
 # 5.3.3 Task
 # -----------------------------------------------------------------------------
+
 
 class ValueModel(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -194,12 +224,17 @@ class Task(BaseModel):
     status: TaskStatus = TaskStatus.PENDING
     assigned_to: str | None = None
     created_by: str = "initial"
+    created_t: float = 0.0
     shed: bool = False
+    waypoints: list[tuple[int, int]] = Field(default_factory=list)  # SEARCH sweep path
+    cells: list[tuple[int, int]] = Field(default_factory=list)  # SEARCH footprint
+    low_pass: bool = False
 
 
 # -----------------------------------------------------------------------------
 # 5.3.4 Event
 # -----------------------------------------------------------------------------
+
 
 class Event(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -209,11 +244,13 @@ class Event(BaseModel):
     source: str = "system"
     data: dict[str, Any] = Field(default_factory=dict)
     origin: EventOrigin = EventOrigin.SIMULATED
+    text: str = ""  # Rendered by W6; the UI never composes event text itself
 
 
 # -----------------------------------------------------------------------------
 # 5.3.5 Forecast (W4 Foresight)
 # -----------------------------------------------------------------------------
+
 
 class ForecastCandidate(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -221,16 +258,25 @@ class ForecastCandidate(BaseModel):
     esa_mean: float
     esa_ci95: tuple[float, float]
     p_agent_loss: float
+    p_agent_loss_ci95: tuple[float, float] = (0.0, 0.0)
     p_p1_fail: float
-    tti_s: float | None = None
+    tti_s: float | None = None  # Seconds from the forecast time, not an absolute time
+    summary: str = ""  # What this plan does differently, from its assignments
+    esa_samples: list[float] = Field(default_factory=list)  # One value per rollout
+    routes: dict[str, list[tuple[int, int]]] = Field(default_factory=dict)
+    shed_tasks: list[str] = Field(default_factory=list)
 
 
 class PairedDelta(BaseModel):
+    """Paired difference a minus b over shared rollouts."""
+
     model_config = ConfigDict(frozen=True)
     a: str
     b: str
+    d_esa_mean: float = 0.0
     d_esa_ci95: tuple[float, float]
     d_ploss_ci95: tuple[float, float]
+    d_p1fail_ci95: tuple[float, float] = (0.0, 0.0)
 
 
 class Forecast(BaseModel):
@@ -243,6 +289,10 @@ class Forecast(BaseModel):
     candidates: list[ForecastCandidate]
     paired_deltas: list[PairedDelta] = Field(default_factory=list)
     classification: DecisionClassification
+    recommended: str = ""  # Plan the rule picks; empty when a human must choose
+    front: list[str] = Field(default_factory=list)
+    mission_at_risk: bool = False
+    p1_fail_by_task: dict[str, float] = Field(default_factory=dict)  # Recommended plan, else current
     reason: str
 
 
@@ -250,11 +300,13 @@ class Forecast(BaseModel):
 # 5.3.6 DecisionRecord
 # -----------------------------------------------------------------------------
 
+
 class OperatorChoice(BaseModel):
     model_config = ConfigDict(frozen=True)
     option: str
     t: float
     operator: str = "op-1"
+    response_s: float | None = None
 
 
 class DecisionRecord(BaseModel):
@@ -269,6 +321,10 @@ class DecisionRecord(BaseModel):
     options: list[str] = Field(default_factory=list)
     operator_choice: OperatorChoice | None = None
     explanation: str
+    # Every number in the explanation comes from here, which is what the fidelity test checks.
+    facts: dict[str, Any] = Field(default_factory=dict)
+    agents: list[str] = Field(default_factory=list)
+    cells: list[tuple[int, int]] = Field(default_factory=list)
     prev_hash: str
     hash: str
 
@@ -276,6 +332,7 @@ class DecisionRecord(BaseModel):
 # -----------------------------------------------------------------------------
 # 5.3.7 MissionSpec (DSL from W1)
 # -----------------------------------------------------------------------------
+
 
 class MissionPhase(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -299,8 +356,10 @@ class Constraint(BaseModel):
 class PolicyConfig(BaseModel):
     model_config = ConfigDict(frozen=True)
     max_p_agent_loss: float | None = None
-    p1_fail_floor: float = 0.30
-    exchange_rate_agent_loss_vs_esa: float | None = None
+    p1_fail_floor: float = Field(default=0.30, ge=0.0, le=1.0)
+    # Expected aid the commander gives up to avoid one percentage point of agent-loss risk.
+    # None means every value trade-off goes to the operator.
+    exchange_rate_agent_loss_vs_esa: float | None = Field(default=None, ge=0.0, le=1.0)
 
 
 class MissionSpec(BaseModel):
@@ -311,26 +370,95 @@ class MissionSpec(BaseModel):
 
 
 # -----------------------------------------------------------------------------
-# 5.3.8 WebSocket Messages
+# 5.3.8 WebSocket messages: server to UI
 # -----------------------------------------------------------------------------
+
+MissionPhaseName = Literal["awaiting", "proposed", "running", "paused", "ended"]
+
 
 class WSMessage(BaseModel):
     model_config = ConfigDict(frozen=True)
     type: str
 
 
-class SnapshotPayload(BaseModel):
+class AgentTypeInfo(BaseModel):
+    """Capability row shown in the Brief stage, read from the registry."""
+
     model_config = ConfigDict(frozen=True)
-    scenario_id: str
+    agent_id: str
+    type: str
+    speed_mps: float
+    endurance_min: float
+    sensor: str
+    radio_range_m: float
+    payload_capacity: int
+
+
+class MissionState(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    phase: MissionPhaseName
+    objective: str = ""
+    spec: MissionSpec | None = None
+    phase_lines: list[str] = Field(default_factory=list)
+    unparsed: list[str] = Field(default_factory=list)
+    refusal: str | None = None
+    policy: PolicyConfig = Field(default_factory=PolicyConfig)
+    speed: float = 1.0
+    duration_s: float = 1800.0
+
+
+class DetectionView(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    id: str
+    cell: tuple[int, int]
+    posterior: float
+    urgency: str | None = None
+    status: str
+    task_id: str | None = None
+
+
+class KPIData(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    expected_aid: float | None  # None before the first forecast
+    aid_achieved: float = 0.0
+    survivors_aided: int
+    p1_open: int = 0
+    p1_at_risk: int
+    tti_s: float | None
+    escalations: int = 0
+    escalations_per_hour: float | None
+    agents_lost: int
+    duplicate_tasks: int = 0
+
+
+class WorldView(BaseModel):
+    """What the swarm currently believes. Never contains ground truth."""
+
+    model_config = ConfigDict(frozen=True)
     t: float
-    grid_size: tuple[int, int]
-    terrain: list[list[str]]
     agents: dict[str, AgentState]
     tasks: dict[str, Task]
-    plume: list[list[float]]
-    belief_heatmap: list[list[float]]
-    detections: list[dict[str, Any]]
+    kpis: KPIData
+    wind: dict[str, float]
     radio_edges: list[tuple[str, str]]
+    detections: list[DetectionView]
+    # Grids are sent only when they change, to keep messages small.
+    plume: list[list[float]] | None = None
+    plume_forecast: list[list[float]] | None = None
+    belief_heatmap: list[list[float]] | None = None
+    terrain: list[list[str]] | None = None
+    no_fly: list[tuple[int, int]] | None = None
+
+
+class SnapshotPayload(WorldView):
+    schema_version: str = SCHEMA_VERSION
+    scenario_id: str
+    family: str
+    seed: int
+    grid_size: tuple[int, int]
+    base: tuple[int, int]
+    mission: MissionState
+    roster: list[AgentTypeInfo] = Field(default_factory=list)
 
 
 class SnapshotMessage(WSMessage):
@@ -338,34 +466,36 @@ class SnapshotMessage(WSMessage):
     payload: SnapshotPayload
 
 
-class KPIData(BaseModel):
-    model_config = ConfigDict(frozen=True)
-    expected_aid: float
-    survivors_aided: int
-    p1_at_risk: int
-    tti_s: float | None
-    escalations_per_hour: float
-    agents_lost: int
-
-
-class TickPayload(BaseModel):
-    model_config = ConfigDict(frozen=True)
-    t: float
-    agents: dict[str, AgentState]
-    tasks: dict[str, Task]
-    kpis: KPIData
-    plume: list[list[float]] | None = None
-    belief_heatmap: list[list[float]] | None = None
-    terrain: list[list[str]] | None = None
-    wind: dict[str, float] | None = None
-    radio_edges: list[tuple[str, str]]
-    detections: list[dict[str, Any]]
+class TickPayload(WorldView):
     events_this_tick: list[Event] = Field(default_factory=list)
 
 
 class TickMessage(WSMessage):
     type: Literal["TICK"] = "TICK"
     payload: TickPayload
+
+
+class EventsMessage(WSMessage):
+    """Event history for a client that connects mid-mission."""
+
+    type: Literal["EVENTS"] = "EVENTS"
+    payload: list[Event]
+
+
+class MissionStateMessage(WSMessage):
+    type: Literal["MISSION_STATE"] = "MISSION_STATE"
+    payload: MissionState
+
+
+class ErrorPayload(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    message: str
+    request: str = ""
+
+
+class ErrorMessage(WSMessage):
+    type: Literal["ERROR"] = "ERROR"
+    payload: ErrorPayload
 
 
 class ForecastMessage(WSMessage):
@@ -383,43 +513,143 @@ class EscalationOption(BaseModel):
     id: str
     title: str
     tradeoff_summary: str
+    esa_mean: float
     esa_ci95: tuple[float, float]
     p_agent_loss: float
+    p_agent_loss_ci95: tuple[float, float]
     p_p1_fail: float
+    routes: dict[str, list[tuple[int, int]]] = Field(default_factory=dict)
     is_default: bool = False
 
 
 class EscalationPayload(BaseModel):
     model_config = ConfigDict(frozen=True)
     escalation_id: int
+    opened_t: float
     trigger_reason: str
-    deadline_s: float
+    deadline_t: float  # Simulated time at which the default executes
     default_option_id: str
+    mission_at_risk: bool = False
+    target_cell: tuple[int, int] | None = None
     options: list[EscalationOption]
 
 
 class EscalationMessage(WSMessage):
     type: Literal["ESCALATION"] = "ESCALATION"
-    payload: EscalationPayload
+    payload: EscalationPayload | None  # None closes the dialog
 
 
 class CommsQueueItem(BaseModel):
     model_config = ConfigDict(frozen=True)
     id: str
-    recipient: str
+    sender: str
     type: str
-    voi_score: float
-    sent: bool = False
+    priority: float
+    waited_s: float
 
 
 class CommsPayload(BaseModel):
     model_config = ConfigDict(frozen=True)
     t: float
-    budget_remaining: int
+    budget: int
     queue: list[CommsQueueItem]
-    sent_this_tick: list[str]
+    sent_this_tick: list[CommsQueueItem]
+    buffered_onboard: dict[str, int] = Field(default_factory=dict)  # Silent agents
 
 
 class CommsMessage(WSMessage):
     type: Literal["COMMS"] = "COMMS"
     payload: CommsPayload
+
+
+# -----------------------------------------------------------------------------
+# WebSocket messages: UI to server. Every inbound message is validated here.
+# -----------------------------------------------------------------------------
+
+Cell = tuple[Annotated[int, Field(ge=0, lt=64)], Annotated[int, Field(ge=0, lt=48)]]
+
+
+class _Inbound(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class MissionSubmit(_Inbound):
+    type: Literal["MISSION_SUBMIT"]
+    objective: str = Field(min_length=1, max_length=2000)
+
+
+class MissionConfirm(_Inbound):
+    type: Literal["MISSION_CONFIRM"]
+
+
+class MissionEnd(_Inbound):
+    type: Literal["MISSION_END"]
+
+
+InjectableEvent = Literal["DETECTION", "AFTERSHOCK", "COMMS_LOSS", "WEATHER_CHANGE", "BATTERY_FAULT", "AGENT_FAILURE"]
+
+
+class InjectEvent(_Inbound):
+    """One schema for every injected event. The server sets the origin."""
+
+    type: Literal["INJECT_EVENT"]
+    event_type: InjectableEvent
+    cell: Cell | None = None
+    agent_id: str | None = Field(default=None, max_length=40)
+    duration_s: float = Field(default=60.0, gt=0.0, le=600.0)
+    wind_deg: float | None = Field(default=None, ge=0.0, le=360.0)
+    wind_mps: float | None = Field(default=None, ge=0.0, le=20.0)
+
+
+class OperatorCommand(_Inbound):
+    type: Literal["OPERATOR_COMMAND"]
+    agent_id: str = Field(max_length=40)
+    target_cell: Cell
+
+
+class TaskOverride(_Inbound):
+    type: Literal["TASK_OVERRIDE"]
+    task_id: str = Field(max_length=80)
+    agent_id: str = Field(max_length=40)
+
+
+class EscalationResponse(_Inbound):
+    type: Literal["ESCALATION_RESPONSE"]
+    escalation_id: int
+    chosen_option: str = Field(max_length=80)
+
+
+class PolicySet(_Inbound):
+    type: Literal["POLICY_SET"]
+    policy: PolicyConfig
+
+
+class SetNoFlyPolygon(_Inbound):
+    type: Literal["SET_NO_FLY_POLYGON"]
+    polygon: list[Cell] = Field(min_length=3, max_length=64)
+
+
+class SimControl(_Inbound):
+    type: Literal["SIM_CONTROL"]
+    action: Literal["play", "pause", "speed", "reset"]
+    speed: float = Field(default=1.0, ge=1.0, le=20.0)
+    seed: int = Field(default=42, ge=0, le=999_999)
+    family: Literal["F1"] = "F1"
+
+
+InboundMessage = Annotated[
+    Union[
+        MissionSubmit,
+        MissionConfirm,
+        MissionEnd,
+        InjectEvent,
+        OperatorCommand,
+        TaskOverride,
+        EscalationResponse,
+        PolicySet,
+        SetNoFlyPolygon,
+        SimControl,
+    ],
+    Field(discriminator="type"),
+]
+INBOUND: Final[TypeAdapter[InboundMessage]] = TypeAdapter(InboundMessage)

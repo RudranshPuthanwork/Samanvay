@@ -1,7 +1,3 @@
-"""SAMANVAY: Offline Mission-Orchestration System for Swarm Robotics.
+"""SAMANVAY: mission orchestration for a small team of rescue drones and robots."""
 
-Many machines. One accountable mission brain.
-ELEVATE 1.0 (Problem Statement EL-05).
-"""
-
-__version__ = "2.0.0"
+__version__ = "3.0.0"
