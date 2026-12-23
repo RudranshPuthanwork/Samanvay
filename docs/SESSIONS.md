@@ -2,15 +2,13 @@
 
 Milestones 0 to 7 are built. This file lists only the steps that need your computer, your accounts or your judgement. The first four take about an hour. The Claude Code prompts are there for when something fails. The old session prompts are in git history.
 
-## 1. Get the branch and run it (15 minutes, by hand)
+## 1. Run it (15 minutes, by hand)
 
-Open PowerShell. These commands only add a branch. They change nothing on `main`.
+The finished code is already in `D:\Samanvay`, on the branch `feat/m0-honest-mission`. Your old branch and `main` were not changed. Open PowerShell:
 
 ```powershell
 cd D:\Samanvay
 git status
-git fetch logs\samanvay-final.bundle "+feat/m0-honest-mission:feat/m0-honest-mission" "+refs/tags/*:refs/tags/*"
-git checkout feat/m0-honest-mission
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.lock
 npm ci
@@ -19,7 +17,7 @@ python -m samanvay doctor
 python -m samanvay serve
 ```
 
-`git status` should say the working tree is clean. If it does not, stop and ask. `doctor` should pass 4 of 4. Then open `http://127.0.0.1:8000`.
+`git status` should name the branch and say the working tree is clean. If it does not, stop and ask. `doctor` should pass 4 of 4. Then open `http://127.0.0.1:8000`.
 
 ## 2. Look at it (20 minutes, by hand)
 
