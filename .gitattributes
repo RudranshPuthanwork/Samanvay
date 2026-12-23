@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.png binary
+*.pmtiles binary
+*.woff2 binary
+*.exe binary
