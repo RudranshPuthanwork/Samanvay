@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { DecisionRecord, SimEvent } from "../types";
-import { TAG_COLOUR, clock, originName, plain } from "../lib/format";
+import { TAG_COLOUR, clock, originName, plain, unbroken } from "../lib/format";
 
 type Row = { key: string; t: number } & ({ decision: DecisionRecord } | { event: SimEvent });
 
@@ -64,7 +64,7 @@ export function MissionLog({ decisions, events, selected, onSelect, onEvent }: M
                 <span className="figure text-ink-3">{clock(row.t)}</span>
                 {isDecision ? (
                   <span>
-                    <span className="text-sm leading-snug text-ink">{row.decision.explanation}</span>
+                    <span className="text-sm leading-snug text-ink">{unbroken(row.decision.explanation)}</span>
                     <span className="mt-0.5 block text-ink-3">
                       <span className={TAG_COLOUR[row.decision.classification]}>
                         {row.decision.classification.toLowerCase()}

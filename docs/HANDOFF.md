@@ -22,7 +22,6 @@ Session 0 in `docs/SESSIONS.md`: check all of this on the Windows laptop. Then s
 
 ## Found, not fixed
 
-- In 3D, belief shading over standing buildings looks close to the rubble colour (session 2A).
 - `bin/pmtiles.exe` (57 MB) is still tracked and only needed to rebuild the city map.
 - Dharavi and Colaba have large unmapped areas. Some Colaba seeds have a single survivor.
 - The forecast takes roughly half a second to a second, so 20x may run slower than its label on a slow machine.

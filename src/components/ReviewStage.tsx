@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Report } from "../types";
-import { TAG_COLOUR, agentName, clock, plain } from "../lib/format";
+import { TAG_COLOUR, agentName, clock, plain, unbroken } from "../lib/format";
 
 type Loaded = { report: Report; evidence: string } | { failure: string } | null;
 
@@ -119,7 +119,7 @@ export function ReviewStage() {
             <li key={d.id} className="grid grid-cols-[48px_1fr] gap-2 border-b border-rule py-2 text-sm">
               <span className="figure text-ink-3">{clock(d.t)}</span>
               <span>
-                {d.explanation}
+                {unbroken(d.explanation)}
                 <span className="block text-xs text-ink-3">
                   <span className={TAG_COLOUR[d.classification]}>{d.classification.toLowerCase()}</span>,{" "}
                   {plain(d.kind)},{" "}

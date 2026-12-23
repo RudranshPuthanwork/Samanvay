@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clock, compass, percent, plain, planName, taskLabel } from "./format";
+import { clock, compass, percent, plain, planName, taskLabel, unbroken } from "./format";
 
 describe("labels", () => {
   it("writes times as minutes and seconds", () => {
@@ -12,6 +12,7 @@ describe("labels", () => {
     expect(taskLabel("search-C6-r1")).toBe("search C6");
     expect(plain("BATTERY_FAULT")).toBe("battery fault");
     expect(planName("P-clear")).toBe("Smoke-clear routes");
-    expect(percent(0.274)).toBe("27 %");
+    expect(percent(0.274)).toBe("27\u00a0%");
+    expect(unbroken("risk 28 %, then 0 %")).toBe("risk 28\u00a0%, then 0\u00a0%");
   });
 });

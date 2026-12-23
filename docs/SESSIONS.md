@@ -115,7 +115,7 @@ Zones, the city map, the 3D renderer, the flat fallback, wind and closed zones, 
 Session 2A. Read docs/phase2.md B2, docs/phase3.md section 5, spec section 6.5, docs/adr/0009 and samanvay/w4.
 
 1. Real ghost futures. Foresight simulates 64 futures but sends only outcomes and planned routes. Send where agents ended up: for each candidate plan, a capped sample of futures showing each agent's path to the point where it was lost or the horizon ended. Bump the schema, keep the message small and report its size. Draw them as thin faint lines for the marked plan only. If they add nothing the routes do not already show, tell me and leave them out.
-2. Damage must not be confused with belief. In 3D, belief shading over standing buildings looks like the rubble colour. Fix it so that a first-time viewer can tell them apart in both themes, and write the rule in DESIGN.md.
+2. Damage detail. In 3D a building with any known-fallen cell turns the rubble colour as a whole and only loses height in proportion. Propose something clearer for large, partly fallen buildings, and show me both before replacing it.
 3. Inspection. Clicking a building shows what the base knows: mapped or estimated height, cells known to be fallen, chance of a survivor there, last look and by whom. Everything comes from the server's belief state and never from the truth. Add a test that the reply does not change when only the hidden truth changes.
 4. An event marker where an aftershock hit, and an operator choice of epicentre on the Brief stage that goes into the scenario and the run log, so that replay still works.
 
@@ -127,7 +127,7 @@ Add tests for each. Measure forecast time before and after. It must not get more
 ```
 Session 2B. Read DESIGN.md, docs/phase2.md section C and docs/PLAN.md section 8.
 
-Walk every screen in both themes at 1920x1080 and 1366x768 and fix what is unclear to someone seeing it for the first time. Then accessibility to WCAG 2.1 AA: run axe through Playwright, do a full keyboard-only mission, check focus order and visible focus, screen reader names for the map, chart and log updates, and reduced motion. Keep percentages from wrapping between the number and the sign. Check long text, a dropped connection, a missing map file, a second browser tab and a mission with one survivor (Colaba seed 7).
+Walk every screen in both themes at 1920x1080 and 1366x768 and fix what is unclear to someone seeing it for the first time. Then accessibility to WCAG 2.1 AA: run axe through Playwright, do a full keyboard-only mission, check focus order and visible focus, screen reader names for the map, chart and log updates, and reduced motion. Check long text, a dropped connection, a missing map file, a second browser tab and a mission with one survivor (Colaba seed 7).
 
 Add a "?" shortcut that opens a plain text list of the keyboard shortcuts. No new features beyond that. Run design-reviewer and evidence-auditor, fix must-fix items, save screenshots to docs/screens/M2, then run the milestone-report skill for M2 and stop.
 ```

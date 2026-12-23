@@ -210,8 +210,8 @@ are not centred by their nature. Left-align labels, right-align numbers.
 
 Two renderers with the same symbols and colours: a flat plate on one `<canvas>`, and a
 3D view on the offline map of Mumbai. The flat plate is used when WebGL 2 is missing.
-In a real zone the 3D view draws the mapped buildings, and lowers and recolours the
-parts known to have fallen.
+In a real zone the 3D view draws the mapped buildings, and lowers and recolours
+each one with a part known to have fallen.
 
 ### 6.1 Terrain
 
@@ -241,7 +241,8 @@ agents. No emoji, no external icon images, no sprite sheets.
 - Detections: small squares; confirmed survivor = filled square with urgency
   label in Plex Mono (`S1 crit`). False alarm = struck-through label
 - Plume: solid current outline, dashed forecast outline
-- Belief heat-map: single-hue ramp
+- Belief: single-hue ramp on the flat plate, thin contour lines in 3D so that belief
+  is never mistaken for rubble
 - Scale bar and north indicator (`N` text + line)
 - Attribution: `© OpenStreetMap contributors (ODbL)` in 12 px `ink-3`,
   lower-left corner, when the OSM map is in use

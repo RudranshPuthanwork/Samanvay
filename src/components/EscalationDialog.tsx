@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Cell, Escalation } from "../types";
-import { clock, percent } from "../lib/format";
+import { clock, percent, unbroken } from "../lib/format";
 import { ParetoChart } from "./ParetoChart";
 
 interface EscalationDialogProps {
@@ -44,7 +44,7 @@ export function EscalationDialog({ escalation, t, onChoose, onPreview }: Escalat
           <h2 id="question-title" className="text-xl font-semibold text-attention">
             {escalation.mission_at_risk ? "A rescue is at risk. Which plan?" : "More aid or less risk?"}
           </h2>
-          <p className="mt-1 text-sm text-ink-2">{escalation.trigger_reason}</p>
+          <p className="mt-1 text-sm text-ink-2">{unbroken(escalation.trigger_reason)}</p>
         </div>
         <p className="shrink-0 text-right text-xs text-ink-3">
           Default in

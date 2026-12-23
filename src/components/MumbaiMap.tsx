@@ -12,7 +12,18 @@ import type { ZoneMeta } from "../utils/coordinates";
 import { damage, placeBuildings, transformerFor, useFootprints, useZones } from "../lib/zone";
 import { type Mark, agentMarks, searchPeak, routes, survivorMarks } from "../map/marks";
 import { MUMBAI_ORIENTATION_PLACES, createMumbaiMapStyle } from "../map/mapStyle";
-import { ATTENTION, INK, INK_3, SAFETY, SMOKE_CLOSED, SMOKE_EDGE, TERRAIN, agentColour, rgb } from "../map/palette";
+import {
+  ATTENTION,
+  BELIEF_FLOOR,
+  INK,
+  INK_3,
+  SAFETY,
+  SMOKE_CLOSED,
+  SMOKE_EDGE,
+  TERRAIN,
+  agentColour,
+  rgb,
+} from "../map/palette";
 import { SYMBOLS, drawSymbol } from "../map/symbols";
 
 export type Camera = "plan" | "oblique" | "city";
@@ -230,6 +241,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
       [0.15, 0.35, 0.55, 0.75].map((share) => share * high),
     );
   }, [frame.belief_heatmap, bands]);
+  const beliefTop = Math.max(...belief.map((b) => b.level), BELIEF_FLOOR);
   const smoke = useMemo(() => bands(frame.plume, [0.1, SMOKE_EDGE, 0.35, SMOKE_CLOSED, 0.7]), [frame.plume, bands]);
   const smokeEdge = useMemo(() => outlines(frame.plume, SMOKE_CLOSED), [frame.plume, outlines]);
   const smokeAhead = useMemo(() => outlines(frame.plume_forecast, SMOKE_CLOSED), [frame.plume_forecast, outlines]);
@@ -268,12 +280,15 @@ export function MumbaiMap(props: MumbaiMapProps) {
     });
     const shown: Layer[] = [...ground];
     if (layers.belief) {
+      // Lines, not a tint: shaded buildings would look like rubble.
       shown.push(
-        new SolidPolygonLayer({
+        new PathLayer({
           id: "belief",
-          data: belief,
-          getPolygon: (d) => d.rings,
-          getFillColor: [...rgb(ATTENTION), 34],
+          data: belief.flatMap(({ level, rings }) => rings.map((path) => ({ level, path }))),
+          getPath: (d) => d.path,
+          getColor: (d) => [...rgb(ATTENTION), 70 + 185 * (d.level / beliefTop)],
+          getWidth: 1,
+          widthUnits: "pixels",
           parameters: ON_TOP,
         }),
       );
@@ -455,6 +470,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
     atlas,
     ground,
     belief,
+    beliefTop,
     smoke,
     smokeEdge,
     smokeAhead,

@@ -41,7 +41,10 @@ export function clock(seconds: number): string {
   return `${String(Math.floor(whole / 60)).padStart(2, "0")}:${String(whole % 60).padStart(2, "0")}`;
 }
 
-export const percent = (share: number): string => `${(100 * share).toFixed(0)} %`;
+export const percent = (share: number): string => `${(100 * share).toFixed(0)}\u00a0%`;
+
+/** Keeps a number and its percent sign on one line. */
+export const unbroken = (text: string): string => text.replace(/(\d) %/g, "$1\u00a0%");
 
 /** "search-C6-r1" becomes "search C6". */
 export const taskLabel = (id: string): string => id.replace(/-r\d+$/, "").replace("-", " ");
