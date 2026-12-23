@@ -5,3 +5,4 @@ docs
 .claude
 .venv
 *.md
+.import_linter_cache

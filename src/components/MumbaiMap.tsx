@@ -9,7 +9,7 @@ import { IconLayer, LineLayer, PathLayer, SolidPolygonLayer, TextLayer } from "@
 import { contours } from "d3-contour";
 import type { Cell, Grid, MapProps } from "../types";
 import type { ZoneMeta } from "../utils/coordinates";
-import { transformerFor, useZones, HOME } from "../lib/zone";
+import { damage, placeBuildings, transformerFor, useFootprints, useZones } from "../lib/zone";
 import { type Mark, agentMarks, searchPeak, routes, survivorMarks } from "../map/marks";
 import { MUMBAI_ORIENTATION_PLACES, createMumbaiMapStyle } from "../map/mapStyle";
 import { ATTENTION, INK, INK_3, SAFETY, SMOKE_CLOSED, SMOKE_EDGE, TERRAIN, agentColour, rgb } from "../map/palette";
@@ -21,8 +21,10 @@ type Point2 = [number, number];
 type Point3 = [number, number, number];
 
 const BAND_M = 25; // Drawn height between altitude bands
-const BUILDING_M = 12; // Drawn height only; the simulation has no building heights
+const BUILDING_M = 12; // Drawn height on the practice grid. Real zones use the mapped or estimated height.
 const RUBBLE_M = 2;
+const RUBBLE_COLOUR = "#7D6B54";
+const BUILDING_COLOUR = "#59636D";
 const ICON = 64;
 const PITCH = 44; // Pixels between agents that share a cell
 const FLY_MS = 700;
@@ -36,16 +38,37 @@ const ON_TOP = { depthCompare: "always", depthWriteEnabled: false } as const;
 maplibregl.setWorkerUrl(workerUrl);
 maplibregl.addProtocol("pmtiles", new Protocol().tile);
 
-const zone = transformerFor(HOME);
-const lonLat = (x: number, y: number): Point2 => zone.gridToLonLat(x, y);
-const centre = ([x, y]: Cell): Point2 => lonLat(x + 0.5, y + 0.5);
-const raised = (cell: Cell, height: number): Point3 => [...centre(cell), height];
-const square = (x: number, y: number): Point2[] => [
-  lonLat(x, y),
-  lonLat(x + 1, y),
-  lonLat(x + 1, y + 1),
-  lonLat(x, y + 1),
-];
+/** Conversions from grid cells to positions on the map, for one zone. */
+function geometry(middle: Point2) {
+  const zone = transformerFor(middle);
+  const lonLat = (x: number, y: number): Point2 => zone.gridToLonLat(x, y);
+  const centre = ([x, y]: Cell): Point2 => lonLat(x + 0.5, y + 0.5);
+  const bands = (grid: Grid, levels: number[]): { level: number; rings: Point2[][] }[] =>
+    contours()
+      .size([grid[0]?.length ?? 0, grid.length])
+      .thresholds(levels)(grid.flat())
+      .flatMap((shape) =>
+        shape.coordinates.map((polygon) => ({
+          level: shape.value,
+          rings: polygon.map((ring) => ring.map(([x = 0, y = 0]) => lonLat(x, y))),
+        })),
+      );
+  return {
+    zone,
+    lonLat,
+    centre,
+    bands,
+    raised: (cell: Cell, height: number): Point3 => [...centre(cell), height],
+    square: (x: number, y: number): Point2[] => [
+      lonLat(x, y),
+      lonLat(x + 1, y),
+      lonLat(x + 1, y + 1),
+      lonLat(x, y + 1),
+    ],
+    outlines: (grid: Grid, level: number) =>
+      bands(grid, [level]).flatMap((band) => band.rings.map((path) => ({ path }))),
+  };
+}
 
 function symbolAtlas(): string {
   const canvas = document.createElement("canvas");
@@ -59,28 +82,13 @@ const ICONS = Object.fromEntries(
   SYMBOLS.map((s, i) => [s, { x: i * ICON, y: 0, width: ICON, height: ICON, mask: true }]),
 );
 
-function bands(grid: Grid, levels: number[]): { level: number; rings: Point2[][] }[] {
-  const [rows, cols] = [grid.length, grid[0]?.length ?? 0];
-  return contours()
-    .size([cols, rows])
-    .thresholds(levels)(grid.flat())
-    .flatMap((shape) =>
-      shape.coordinates.map((polygon) => ({
-        level: shape.value,
-        rings: polygon.map((ring) => ring.map(([x = 0, y = 0]) => lonLat(x, y))),
-      })),
-    );
-}
-
-const outlines = (grid: Grid, level: number) => bands(grid, [level]).flatMap((b) => b.rings.map((path) => ({ path })));
-
 interface MumbaiMapProps extends MapProps {
   camera: Camera;
   follow: boolean;
   onFailure: (reason: string) => void;
 }
 
-/** The mission area in 3D, placed on the offline map of Mumbai. */
+/** The mission area in 3D, placed on the offline map of Mumbai. Give it a new key for a new zone. */
 export function MumbaiMap(props: MumbaiMapProps) {
   const { frame, scenario, layers, selected, trails, preview, draft, focus, picking, glideMs, camera, follow } = props;
   const box = useRef<HTMLDivElement | null>(null);
@@ -89,6 +97,10 @@ export function MumbaiMap(props: MumbaiMapProps) {
   const [ready, setReady] = useState(false);
   const atlas = useMemo(symbolAtlas, []);
   const zones = useZones();
+  const [{ zone, lonLat, centre, raised, square, bands, outlines }] = useState(() => geometry(scenario.zone_centre));
+  const footprints = useFootprints(scenario.zone, scenario.zone_mapped);
+  const [cols, rows] = scenario.grid_size;
+  const buildings = useMemo(() => placeBuildings(footprints, [cols, rows]), [footprints, cols, rows]);
   const latest = useRef(props);
   useEffect(() => {
     latest.current = props;
@@ -101,7 +113,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
       created = new maplibregl.Map({
         container: box.current,
         style: createMumbaiMapStyle(zone.getBoundaryPolygonLonLat()),
-        center: HOME,
+        center: latest.current.scenario.zone_centre,
         ...HOME_VIEW[latest.current.camera],
         maxPitch: 65,
         attributionControl: false,
@@ -145,18 +157,18 @@ export function MumbaiMap(props: MumbaiMapProps) {
       overlay.current = null;
       created.remove();
     };
-  }, []);
+  }, [zone]);
 
   useEffect(() => {
     map.current?.flyTo({
-      center: camera === "city" ? [72.87, 19.02] : HOME,
+      center: camera === "city" ? [72.87, 19.02] : latest.current.scenario.zone_centre,
       ...HOME_VIEW[camera],
       duration: latest.current.glideMs === 0 ? 0 : FLY_MS,
     });
   }, [camera]);
   useEffect(() => {
     if (focus) map.current?.easeTo({ center: centre(focus), duration: latest.current.glideMs === 0 ? 0 : FLY_MS });
-  }, [focus]);
+  }, [focus, centre]);
   const followed = follow && selected ? frame.agents[selected]?.pos : undefined;
   const followedKey = followed?.join();
   useEffect(() => {
@@ -164,14 +176,33 @@ export function MumbaiMap(props: MumbaiMapProps) {
     if (x !== undefined && y !== undefined) {
       map.current?.easeTo({ center: centre([x, y]), duration: latest.current.glideMs });
     }
-  }, [followedKey]);
+  }, [followedKey, centre]);
   useEffect(() => {
     if (map.current) map.current.getCanvas().style.cursor = picking ? "crosshair" : "";
   }, [picking, ready]);
 
   const ground = useMemo<Layer[]>(() => {
-    const cells = frame.terrain.flatMap((row, y) => row.map((kind, x) => ({ kind, polygon: square(x, y) })));
-    const blocks = cells.filter((c) => c.kind === "building" || c.kind === "rubble");
+    const cells = frame.terrain.flatMap((row, y) =>
+      row.map((kind, x) => ({ kind, key: `${x},${y}`, polygon: square(x, y) })),
+    );
+    // Real buildings fall cell by cell. Loose rubble, and every block of the practice grid, is a plain cell.
+    const covered = new Set(buildings.flatMap((b) => b.cells.map((c) => c.join())));
+    const plain = cells
+      .filter((c) => c.kind === "rubble" || (c.kind === "building" && buildings.length === 0))
+      .filter((c) => !covered.has(c.key))
+      .map((c) => ({
+        polygon: c.polygon,
+        height: c.kind === "rubble" ? RUBBLE_M : BUILDING_M,
+        colour: c.kind === "rubble" ? RUBBLE_COLOUR : BUILDING_COLOUR,
+      }));
+    const standing = buildings.map((b) => {
+      const lost = damage(b, frame.terrain);
+      return {
+        polygon: b.lonlat,
+        height: lost * RUBBLE_M + (1 - lost) * b.height_m,
+        colour: lost > 0 ? RUBBLE_COLOUR : BUILDING_COLOUR,
+      };
+    });
     return [
       new SolidPolygonLayer({
         id: "ground",
@@ -182,15 +213,15 @@ export function MumbaiMap(props: MumbaiMapProps) {
       }),
       new SolidPolygonLayer({
         id: "blocks",
-        data: blocks,
+        data: [...plain, ...standing],
         getPolygon: (c) => c.polygon,
-        getFillColor: (c) => rgb(c.kind === "rubble" ? "#7D6B54" : "#59636D"),
-        getElevation: (c) => (c.kind === "rubble" ? RUBBLE_M : BUILDING_M),
+        getFillColor: (c) => rgb(c.colour),
+        getElevation: (c) => c.height,
         extruded: true,
         material: { ambient: 0.55, diffuse: 0.5, shininess: 1, specularColor: [0, 0, 0] },
       }),
     ];
-  }, [frame.terrain]);
+  }, [frame.terrain, buildings, square]);
 
   const belief = useMemo(() => {
     const high = searchPeak(frame.belief_heatmap);
@@ -198,15 +229,15 @@ export function MumbaiMap(props: MumbaiMapProps) {
       frame.belief_heatmap,
       [0.15, 0.35, 0.55, 0.75].map((share) => share * high),
     );
-  }, [frame.belief_heatmap]);
-  const smoke = useMemo(() => bands(frame.plume, [0.1, SMOKE_EDGE, 0.35, SMOKE_CLOSED, 0.7]), [frame.plume]);
-  const smokeEdge = useMemo(() => outlines(frame.plume, SMOKE_CLOSED), [frame.plume]);
-  const smokeAhead = useMemo(() => outlines(frame.plume_forecast, SMOKE_CLOSED), [frame.plume_forecast]);
+  }, [frame.belief_heatmap, bands]);
+  const smoke = useMemo(() => bands(frame.plume, [0.1, SMOKE_EDGE, 0.35, SMOKE_CLOSED, 0.7]), [frame.plume, bands]);
+  const smokeEdge = useMemo(() => outlines(frame.plume, SMOKE_CLOSED), [frame.plume, outlines]);
+  const smokeAhead = useMemo(() => outlines(frame.plume_forecast, SMOKE_CLOSED), [frame.plume_forecast, outlines]);
 
   useEffect(() => {
     if (!ready || !overlay.current) return;
     if (camera === "city") {
-      overlay.current.setProps({ layers: cityLayers(zones) });
+      overlay.current.setProps({ layers: cityLayers(zones, scenario.zone) });
       return;
     }
     const line = <T,>(
@@ -229,7 +260,6 @@ export function MumbaiMap(props: MumbaiMapProps) {
     const agents = agentMarks(frame, scenario, selected);
     const height = (m: Mark) => m.band * BAND_M;
     const marks = [...survivorMarks(frame), ...agents];
-    const [cols, rows] = scenario.grid_size;
     const hatch = frame.no_fly.map(([x, y]) => ({ path: [lonLat(x, y + 1), lonLat(x + 1, y)] }));
     const heightOf = (id: string) => BAND_M * (frame.agents[id]?.alt_band ?? 0);
     const edges = frame.radio_edges.flatMap(([a, b]) => {
@@ -428,6 +458,11 @@ export function MumbaiMap(props: MumbaiMapProps) {
     smoke,
     smokeEdge,
     smokeAhead,
+    cols,
+    rows,
+    centre,
+    lonLat,
+    raised,
   ]);
 
   return (
@@ -440,14 +475,14 @@ export function MumbaiMap(props: MumbaiMapProps) {
   );
 }
 
-/** The five districts whose streets are prepared for later scenarios. The mission runs in the first. */
-function cityLayers(zones: ZoneMeta[]): Layer[] {
+/** The five districts a mission can run in, with the current one marked. */
+function cityLayers(zones: ZoneMeta[], current: string): Layer[] {
   return [
     new PathLayer<ZoneMeta>({
       id: "districts",
       data: zones,
       getPath: (z) => transformerFor(z.center).getBoundaryPolygonLonLat(),
-      getColor: (z) => rgb(z.default ? ATTENTION : INK_3),
+      getColor: (z) => rgb(z.id === current ? ATTENTION : INK_3),
       getWidth: 4,
       widthUnits: "pixels",
     }),

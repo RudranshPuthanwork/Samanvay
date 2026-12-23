@@ -101,6 +101,10 @@ export interface Scenario {
   scenario_id: string;
   family: string;
   seed: number;
+  zone: string;
+  zone_name: string;
+  zone_mapped: boolean;
+  zone_centre: [number, number]; // Longitude, latitude
   grid_size: Cell;
   base: Cell;
   roster: RosterRow[];
@@ -249,7 +253,7 @@ export type ClientMessage =
   | { type: "SET_NO_FLY_POLYGON"; polygon: Cell[] }
   | { type: "SIM_CONTROL"; action: "play" | "pause" }
   | { type: "SIM_CONTROL"; action: "speed"; speed: number }
-  | { type: "SIM_CONTROL"; action: "reset"; seed: number; family: string };
+  | { type: "SIM_CONTROL"; action: "reset"; seed: number; family: string; zone: string };
 
 /** What the next click on the map will do. */
 export type MapAction =

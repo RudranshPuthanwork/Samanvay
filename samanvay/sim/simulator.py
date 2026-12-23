@@ -49,6 +49,7 @@ from samanvay.core.plume import advance_plume, smoke_loss_rate
 from samanvay.core.radio import compute_radio_mesh
 from samanvay.core.registry import STANDARD_AGENT_TYPES, is_air, sensor_for
 from samanvay.core.truth import AgentTruth, SurvivorTruth, TruthWorld
+from samanvay.core.zones import PRACTICE
 from samanvay.sim.scenario_generator import aftershock_cells, generate_scenario
 
 _LOOK_DRAWS = 32
@@ -112,8 +113,8 @@ class Simulator:
         self._pending_public: list[PublicEvent] = []
 
     @classmethod
-    def create(cls, family: str = "F1", seed: int = 42) -> "Simulator":
-        return cls(*generate_scenario(family, seed))
+    def create(cls, family: str = "F1", seed: int = 42, zone: str = PRACTICE) -> "Simulator":
+        return cls(*generate_scenario(family, seed, zone=zone))
 
     # ------------------------------------------------------------------ public facts
 

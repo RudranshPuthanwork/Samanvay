@@ -21,6 +21,7 @@ from samanvay.core.crypto import (
     public_hex,
     save_private_key,
 )
+from samanvay.core.zones import DEFAULT_ZONE, ZONES
 from samanvay.run.mission import Mission
 from samanvay.run.runlog import RunLogError, replay, verify, write_log
 from samanvay.sim.scenario_generator import BUILT_FAMILIES, generate_scenario
@@ -38,8 +39,8 @@ def _fail(message: str) -> NoReturn:
     raise SystemExit(1)
 
 
-def _launch(family: str, seed: int, objective: str) -> Mission:
-    mission = Mission(family, seed)
+def _launch(family: str, seed: int, zone: str, objective: str) -> Mission:
+    mission = Mission(family, seed, zone)
     parsed = mission.submit(objective)
     if parsed.spec is None:
         _fail(f"Mission refused: {parsed.refusal}")
@@ -60,13 +61,13 @@ def cmd_serve(args: argparse.Namespace) -> None:
     if args.host not in ("127.0.0.1", "localhost"):
         print(f"Warning: {args.host} lets other machines on this network open the console.", file=sys.stderr)
     print(f"SAMANVAY console on http://{args.host}:{args.port}")
-    uvicorn.run(create_app(args.family, args.seed), host=args.host, port=args.port, log_level="warning")
+    uvicorn.run(create_app(args.family, args.seed, args.zone), host=args.host, port=args.port, log_level="warning")
 
 
 def cmd_run(args: argparse.Namespace) -> None:
     """Run one mission without the console and save its signed log."""
-    print(f"Scenario {args.family}, seed {args.seed}")
-    mission = _launch(args.family, args.seed, args.objective)
+    print(f"Scenario {args.family}, seed {args.seed}, {ZONES[args.zone].name}")
+    mission = _launch(args.family, args.seed, args.zone, args.objective)
     started = time.perf_counter()
     while mission.belief.t < args.duration:
         for event in mission.step().events:
@@ -146,7 +147,7 @@ def _check_mission() -> str:
         mock.patch.object(socket, "getaddrinfo", refuse),
         tempfile.TemporaryDirectory() as folder,
     ):
-        mission = Mission("F1", 42)
+        mission = Mission("F1", 42, DEFAULT_ZONE)
         mission.submit(DEFAULT_OBJECTIVE)
         mission.confirm()
         while mission.belief.t < 120.0:
@@ -182,7 +183,7 @@ def cmd_doctor(_: argparse.Namespace) -> None:
 
 def cmd_scenario(args: argparse.Namespace) -> None:
     """Print the full scenario, survivors included. Not something a mission can see."""
-    manifest, _ = generate_scenario(args.family, args.seed)
+    manifest, _ = generate_scenario(args.family, args.seed, zone=args.zone)
     print(manifest.model_dump_json(indent=2))
 
 
@@ -203,6 +204,7 @@ def build_parser() -> argparse.ArgumentParser:
     def scenario_options(command: argparse.ArgumentParser) -> None:
         command.add_argument("--family", default="F1", choices=BUILT_FAMILIES)
         command.add_argument("--seed", type=int, default=42)
+        command.add_argument("--zone", default=DEFAULT_ZONE, choices=list(ZONES), help="where the mission runs")
 
     serve = commands.add_parser("serve", help="run the console")
     serve.add_argument("--host", default="127.0.0.1")

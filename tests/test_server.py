@@ -21,7 +21,7 @@ def client(tmp_path: Path) -> Iterator[TestClient]:
     (public / "mumbai.pmtiles").write_bytes(bytes(range(100)))
     (public / "zones" / "bandra.json").write_text('{"id": "bandra"}', encoding="utf-8")
     (tmp_path / "secret.json").write_text("{}", encoding="utf-8")
-    app = create_app("F1", 42, tmp_path / "runs", tmp_path / "keys" / "k.pem", public, tmp_path / "no-dist")
+    app = create_app("F1", 42, "practice", tmp_path / "runs", tmp_path / "keys" / "k.pem", public, tmp_path / "no-dist")
     with TestClient(app) as test_client:
         yield test_client
 

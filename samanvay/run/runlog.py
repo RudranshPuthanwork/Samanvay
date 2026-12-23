@@ -38,6 +38,7 @@ def _lines(mission: Mission) -> list[dict[str, Any]]:
         "schema_version": SCHEMA_VERSION,
         "family": mission.family,
         "seed": mission.seed,
+        "zone": mission.zone,
         "scenario_id": mission.sim.scenario_id,
     }
     return [
@@ -165,7 +166,7 @@ def replay(path: Path) -> tuple[bool, str]:
     header = lines[0]
     if header.get("schema_version") != SCHEMA_VERSION:
         raise RunLogError(f"This log uses schema {header.get('schema_version')}, this version reads {SCHEMA_VERSION}")
-    mission = Mission(header["family"], header["seed"])
+    mission = Mission(header["family"], header["seed"], header["zone"])
     inputs = [line for line in lines if line["type"] == "input"]
     end_t = float(footer["end_t"])
     while True:

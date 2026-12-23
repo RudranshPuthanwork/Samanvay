@@ -23,6 +23,7 @@ from samanvay.core.models import (
 )
 from samanvay.core.plume import forecast_plume
 from samanvay.core.registry import STANDARD_AGENT_TYPES, sensor_for
+from samanvay.core.zones import ZONES
 from samanvay.run.intake import FINISHED
 from samanvay.run.mission import Mission, StepResult
 
@@ -155,6 +156,10 @@ def snapshot(mission: Mission, paused: bool, speed: float) -> SnapshotPayload:
         scenario_id=mission.sim.scenario_id,
         family=mission.family,
         seed=mission.seed,
+        zone=mission.zone,
+        zone_name=ZONES[mission.zone].name,
+        zone_mapped=ZONES[mission.zone].mapped,
+        zone_centre=ZONES[mission.zone].centre,
         grid_size=mission.belief.grid_size,
         base=BASE_COORDINATES,
         mission=mission_state(mission, paused, speed),

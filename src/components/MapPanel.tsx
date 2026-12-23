@@ -141,6 +141,7 @@ export function MapPanel(props: MapPanelProps) {
         ) : (
           <Suspense fallback={<p className="p-3 text-xs text-ink-3">Loading the 3D map</p>}>
             <MumbaiMap
+              key={scenario.zone}
               {...shared}
               camera={camera}
               follow={follow}
@@ -161,7 +162,10 @@ export function MapPanel(props: MapPanelProps) {
         )}
         {detection && <DetectionPanel detection={detection} frame={frame} send={send} onClose={() => setSpot(null)} />}
         <p className="pointer-events-none absolute bottom-1 left-2 bg-surface px-2 text-xs text-ink-2">
-          © OpenStreetMap contributors (ODbL). Streets inside the frame are synthetic.
+          © OpenStreetMap contributors (ODbL).{" "}
+          {scenario.zone_mapped
+            ? "The disaster inside the frame is simulated."
+            : "Streets inside the frame are invented."}
         </p>
       </div>
       <div

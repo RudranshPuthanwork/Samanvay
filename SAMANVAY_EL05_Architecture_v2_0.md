@@ -442,25 +442,23 @@ EL-05's scenario list — disaster zones, mines, industrial facilities, agricult
 ```python
 @dataclass(frozen=True)
 class AgentTypeSpec:
-    id: str  # "inspection_crawler"
-    capabilities: frozenset[str]  # {"move_ground", "inspect_close", "carry_medkit"}
-    traversable: frozenset[str]  # terrain classes it may enter
+    id: str                         # "inspection_crawler"
+    capabilities: frozenset[str]    # {"move_ground", "inspect_close", "carry_medkit"}
+    traversable: frozenset[str]     # terrain classes it may enter
     speed_mps: float
-    drain_per_s: Callable[[float, float], float]  # (speed, payload) -> battery fraction per s
-    drain_cv: float  # coefficient of variation, used by Foresight
+    drain_per_s: Callable[[float, float], float]   # (speed, payload) -> battery fraction per s
+    drain_cv: float                 # coefficient of variation, used by Foresight
     radio_range_m: float
     payload_capacity: int
-    sensor: SensorModel | None  # footprint radius, p_detect, p_false_alarm
-
+    sensor: SensorModel | None      # footprint radius, p_detect, p_false_alarm
 
 @dataclass(frozen=True)
 class TaskTypeSpec:
-    id: str  # "INSPECT_PIPE"
+    id: str                         # "INSPECT_PIPE"
     requires: frozenset[str]
     duration_s: Callable[[AgentTypeSpec], float]
-    value: Callable[[TaskContext, float], float]  # ESA contribution if completed at time t
+    value: Callable[[TaskContext, float], float]   # ESA contribution if completed at time t
     exclusive: bool
-
 
 class AgentAdapter(Protocol):
     def send_plan(self, agent_id: str, waypoints: list[Waypoint]) -> None: ...

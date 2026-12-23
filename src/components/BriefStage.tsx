@@ -16,12 +16,23 @@ interface BriefStageProps {
   send: (message: ClientMessage) => void;
 }
 
+const AREAS = [
+  ["vile_parle_west", "Vile Parle West"],
+  ["andheri", "Andheri"],
+  ["bandra", "Bandra"],
+  ["dharavi", "Dharavi"],
+  ["colaba", "Colaba"],
+  ["practice", "Practice grid"],
+] as const;
+
 export function BriefStage({ scenario, mission, frame, send }: BriefStageProps) {
   const [objective, setObjective] = useState(mission.objective || EXAMPLE);
+  const [zone, setZone] = useState(scenario.zone);
   const [seed, setSeed] = useState(String(scenario.seed));
   const locked = mission.phase === "running" || mission.phase === "paused";
   const checked = mission.phase === "proposed" && mission.objective === objective.trim();
-  const reset = () => send({ type: "SIM_CONTROL", action: "reset", seed: Number(seed) || 0, family: scenario.family });
+  const reset = () =>
+    send({ type: "SIM_CONTROL", action: "reset", seed: Number(seed) || 0, family: scenario.family, zone });
 
   return (
     <main className="flex min-h-0 flex-1">
@@ -93,11 +104,17 @@ export function BriefStage({ scenario, mission, frame, send }: BriefStageProps) 
 
       <section className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
         <div>
-          <h2 className="text-base font-medium">Urban earthquake, seed {scenario.seed}</h2>
+          <h2 className="text-base font-medium">
+            Urban earthquake in {scenario.zone_mapped ? scenario.zone_name : "the practice grid"}, seed {scenario.seed}
+          </h2>
           <p className="mt-1 text-sm text-ink-2">
-            A simulated area of <span className="figure">640 × 480 m</span> on a synthetic street grid. The map below is
-            what is known before the mission: streets from the old map, smoke from one fire, and shading where survivors
-            are more likely. Wind {frame.wind.mps.toFixed(1)} m/s from the {compass(frame.wind.deg)}.
+            A simulated disaster over <span className="figure">640 × 480 m</span>.{" "}
+            {scenario.zone_mapped
+              ? "The streets and buildings are real, from OpenStreetMap. The base, the damage and the survivors are not."
+              : "The street grid is invented too, for practice."}{" "}
+            The map below is what is known before the mission: streets from the old map, smoke from one fire, and
+            shading where survivors are more likely. Wind {frame.wind.mps.toFixed(1)} m/s from the{" "}
+            {compass(frame.wind.deg)}.
           </p>
           <form
             className="mt-3 flex items-center gap-2 text-sm"
@@ -106,6 +123,16 @@ export function BriefStage({ scenario, mission, frame, send }: BriefStageProps) 
               reset();
             }}
           >
+            <label htmlFor="zone" className="text-ink-2">
+              Area
+            </label>
+            <select id="zone" value={zone} onChange={(e) => setZone(e.target.value)} className="field px-2 py-1">
+              {AREAS.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
             <label htmlFor="seed" className="text-ink-2">
               Seed
             </label>

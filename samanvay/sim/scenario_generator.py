@@ -41,6 +41,7 @@ from samanvay.core.models import (
 )
 from samanvay.core.registry import STANDARD_AGENT_TYPES
 from samanvay.core.truth import AgentTruth, SurvivorTruth, TruthWorld
+from samanvay.core.zones import PRACTICE, ZONES, mapped_terrain
 
 BUILT_FAMILIES = ("F1",)
 
@@ -95,15 +96,27 @@ def _stochastic_events(rng: np.random.Generator, buildings: list[tuple[int, int]
     return sorted(events, key=lambda e: (e.t, e.type.value))
 
 
+def _ground_near(terrain: list[list[str]], cells: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Each cell itself where it is street or open ground, else the closest unused one that is."""
+    free = [(x, y) for y, row in enumerate(terrain) for x, kind in enumerate(row) if kind in ("road", "open")]
+    found: list[tuple[int, int]] = []
+    for x, y in cells:
+        best = min((c for c in free if c not in found), key=lambda c: ((c[0] - x) ** 2 + (c[1] - y) ** 2, c))
+        found.append(best)
+    return found
+
+
 def generate_scenario(
-    family: str = "F1", seed: int = 42, scenario_id: str | None = None
+    family: str = "F1", seed: int = 42, scenario_id: str | None = None, zone: str = PRACTICE
 ) -> tuple[ScenarioManifest, TruthWorld]:
     """Generate the manifest and the ground truth for a seed."""
     if family not in BUILT_FAMILIES:
         raise ValueError(f"Scenario family {family} is not built yet. Available: {', '.join(BUILT_FAMILIES)}")
+    if zone not in ZONES:
+        raise ValueError(f"There is no zone {zone!r}. Available: {', '.join(ZONES)}")
     # Separate streams, so changing one part of the generator leaves the others alone.
     quake_rng, survivor_rng, event_rng = (np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(3))
-    base_terrain = synthetic_terrain()
+    base_terrain = mapped_terrain(zone) if ZONES[zone].mapped else synthetic_terrain()
     realized = [row[:] for row in base_terrain]
     kinds = np.array(base_terrain)
 
@@ -147,8 +160,9 @@ def generate_scenario(
 
     plume_source = (32, 22)
     wind_deg, wind_mps = 225.0, 4.0
+    shaken = _ground_near(base_terrain, [(24, 32), (25, 32), (24, 33)])
     scheduled = [
-        ScheduledEventManifest(t=300.0, type=EventType.AFTERSHOCK, cells=[(24, 32), (25, 32), (24, 33)]),
+        ScheduledEventManifest(t=300.0, type=EventType.AFTERSHOCK, cells=shaken),
         ScheduledEventManifest(t=450.0, type=EventType.WEATHER_CHANGE, params={"wind_deg": 270.0, "wind_mps": 6.5}),
     ]
     agents = {
@@ -161,12 +175,17 @@ def generate_scenario(
         )
         for aid, (type_id, band) in ROSTER.items()
     }
-    scen_id = scenario_id or f"{family}_s{seed:04d}"
+    scen_id = scenario_id or (f"{family}_s{seed:04d}" if zone == PRACTICE else f"{family}_{zone}_s{seed:04d}")
     manifest = ScenarioManifest(
         scenario_id=scen_id,
         family="F1",
         seed=seed,
-        map=MapManifest(source="synthetic"),
+        map=MapManifest(
+            source="osm" if ZONES[zone].mapped else "synthetic",
+            zone=zone,
+            origin_latlon=(ZONES[zone].centre[1], ZONES[zone].centre[0]),
+            attribution="© OpenStreetMap contributors (ODbL)" if ZONES[zone].mapped else "",
+        ),
         quake=QuakeManifest(epicentre_cell=epicentre, intensity_decay_cells=QUAKE_DECAY_CELLS),
         survivors=[
             SurvivorManifest(id=s.id, cell=s.cell, urgency=s.urgency)  # type: ignore[arg-type]

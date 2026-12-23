@@ -112,6 +112,11 @@ def _compare(*plans: tuple[float, float, float]) -> Comparison:
     )
 
 
+def test_plans_that_always_end_alike_are_offered_once() -> None:
+    verdict = classify(_compare((2.0, 0.0, 0.0), (3.0, 0.2, 0.0), (3.0, 0.2, 0.0)), PolicyConfig())
+    assert (verdict.classification, verdict.front) == (VALUE, [0, 1])
+
+
 def test_better_on_every_count_is_fact() -> None:
     verdict = classify(_compare((2.0, 0.2, 0.2), (3.0, 0.0, 0.0)), PolicyConfig())
     assert (verdict.classification, verdict.recommended) == (FACT, 1)

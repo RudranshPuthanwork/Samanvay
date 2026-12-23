@@ -72,15 +72,15 @@ class Client:
 class Session:
     """The mission being run by this server."""
 
-    def __init__(self, family: str, seed: int, runs_dir: Path, key_path: Path) -> None:
+    def __init__(self, family: str, seed: int, zone: str, runs_dir: Path, key_path: Path) -> None:
         self.runs_dir, self.key_path = runs_dir, key_path
         self.clients: set[Client] = set()
         self.lock = asyncio.Lock()
         self.wake = asyncio.Event()
-        self._start(family, seed)
+        self._start(family, seed, zone)
 
-    def _start(self, family: str, seed: int) -> None:
-        self.mission = Mission(family, seed)
+    def _start(self, family: str, seed: int, zone: str) -> None:
+        self.mission = Mission(family, seed, zone)
         self.view = TickView(self.mission)
         self.paused = False
         self.speed = 1.0
@@ -233,6 +233,6 @@ class Session:
         elif message.action == "speed":
             self.speed = message.speed
         else:
-            self._start(message.family, message.seed)
+            self._start(message.family, message.seed, message.zone)
             for client in list(self.clients):
                 self.welcome(client)

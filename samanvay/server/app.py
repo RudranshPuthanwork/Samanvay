@@ -21,6 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from samanvay.core.constants import MISSION_DURATION_S
+from samanvay.core.zones import DEFAULT_ZONE
 from samanvay.run.runlog import verify
 from samanvay.server.session import Client, Session
 
@@ -100,13 +101,14 @@ def _debrief(session: Session) -> dict[str, Any]:
 def create_app(
     family: str = "F1",
     seed: int = 42,
+    zone: str = DEFAULT_ZONE,
     runs_dir: Path = ROOT / "runs",
     key_path: Path = ROOT / "keys" / "samanvay.pem",
     public_dir: Path = ROOT / "public",
     dist_dir: Path = ROOT / "dist",
 ) -> FastAPI:
     """Build the application around one mission session."""
-    session = Session(family, seed, runs_dir, key_path)
+    session = Session(family, seed, zone, runs_dir, key_path)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -141,7 +143,7 @@ def create_app(
         return JSONResponse(json.loads(path.read_text(encoding="utf-8")))
 
     @app.get("/api/zones/{zone_id}")
-    def zone(zone_id: str) -> Response:
+    def zone_file(zone_id: str) -> Response:
         if zone_id not in zone_ids():  # Only names found on disk, never a path from the request
             return JSONResponse({"error": "There is no such zone"}, status_code=404)
         return FileResponse(public_dir / "zones" / f"{zone_id}.json", media_type="application/json")

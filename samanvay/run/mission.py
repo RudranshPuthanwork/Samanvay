@@ -40,6 +40,7 @@ from samanvay.core.models import (
 )
 from samanvay.core.plans import CURRENT, AgentStart, Plan
 from samanvay.core.registry import STANDARD_AGENT_TYPES, is_air
+from samanvay.core.zones import PRACTICE
 from samanvay.run.dispatch import OFF_DUTY, Dispatcher
 from samanvay.run.intake import FINISHED, Intake, task_name
 from samanvay.sim.simulator import Simulator, SurvivorOutcome, TickReport
@@ -84,9 +85,9 @@ class StepResult:
 class Mission:
     """The mission brain and the simulated world it works against."""
 
-    def __init__(self, family: str = "F1", seed: int = 42) -> None:
-        self.family, self.seed = family, seed
-        self.sim = Simulator.create(family, seed)
+    def __init__(self, family: str = "F1", seed: int = 42, zone: str = PRACTICE) -> None:
+        self.family, self.seed, self.zone = family, seed, zone
+        self.sim = Simulator.create(family, seed, zone)
         self.belief = self.sim.initial_belief()
         self.phase: MissionPhaseName = "awaiting"
         self.objective = ""

@@ -64,8 +64,32 @@ export function reduce(state: ConsoleState, action: Action): ConsoleState {
     case "NOTICE":
       return { ...state, notice: action.text };
     case "SNAPSHOT": {
-      const { mission, scenario_id, family, seed, grid_size, base, roster, ...frame } = action.payload;
-      const scenario = { scenario_id, family, seed, grid_size, base, roster };
+      const {
+        mission,
+        scenario_id,
+        family,
+        seed,
+        zone,
+        zone_name,
+        zone_mapped,
+        zone_centre,
+        grid_size,
+        base,
+        roster,
+        ...frame
+      } = action.payload;
+      const scenario = {
+        scenario_id,
+        family,
+        seed,
+        zone,
+        zone_name,
+        zone_mapped,
+        zone_centre,
+        grid_size,
+        base,
+        roster,
+      };
       return { ...EMPTY, connected: true, scenario, mission, frame, history: [frame] };
     }
     case "TICK": {

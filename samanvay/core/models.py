@@ -1,6 +1,6 @@
-"""Inter-module schemas (Spec 5.3), version 2.1.
+"""Inter-module schemas (Spec 5.3), version 2.2.
 
-Changes from 2.0 are listed in ``docs/adr/0009-schema-2-1.md``. Every message that
+Changes from 2.0 are listed in ``docs/adr/0009-schema-2-2.md``. Every message that
 crosses a module, the WebSocket or the disk is one of these models.
 """
 
@@ -9,7 +9,7 @@ from typing import Annotated, Any, Final, Literal, Union
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
-SCHEMA_VERSION: Final[str] = "2.1.0"
+SCHEMA_VERSION: Final[str] = "2.2.0"
 
 
 # -----------------------------------------------------------------------------
@@ -97,6 +97,7 @@ class DecisionClassification(str, Enum):
 class MapManifest(BaseModel):
     model_config = ConfigDict(frozen=True)
     source: Literal["osm", "synthetic"]
+    zone: str = "practice"
     grid: tuple[int, int] = (64, 48)
     cell_m: float = 10.0
     origin_latlon: tuple[float, float] = (19.1075, 72.8370)
@@ -455,6 +456,10 @@ class SnapshotPayload(WorldView):
     scenario_id: str
     family: str
     seed: int
+    zone: str
+    zone_name: str
+    zone_mapped: bool  # False for the practice grid, which is not a real place
+    zone_centre: tuple[float, float]  # Longitude, latitude
     grid_size: tuple[int, int]
     base: tuple[int, int]
     mission: MissionState
@@ -634,6 +639,7 @@ class SimControl(_Inbound):
     speed: float = Field(default=1.0, ge=1.0, le=20.0)
     seed: int = Field(default=42, ge=0, le=999_999)
     family: Literal["F1"] = "F1"
+    zone: Literal["vile_parle_west", "andheri", "bandra", "dharavi", "colaba", "practice"] = "vile_parle_west"
 
 
 InboundMessage = Annotated[
