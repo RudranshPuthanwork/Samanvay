@@ -7,6 +7,7 @@ COPY tsconfig.json vite.config.ts postcss.config.js tailwind.config.js index.htm
 COPY scripts/ scripts/
 COPY public/ public/
 COPY src/ src/
+COPY case-study/ case-study/
 RUN npm run build
 
 # Server

@@ -2,6 +2,7 @@
 
 import math
 import time
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -51,6 +52,7 @@ def measure(
     setup: MissionSetup | None = None,
     duration_s: float = MISSION_DURATION_S,
     hindsight: bool = False,
+    look: Callable[[Mission], None] | None = None,
 ) -> dict[str, float]:
     """One mission without an operator: an open question ends in its safe default."""
     mission = make_mission(planner, family, seed, zone or zone_of(seed), setup)
@@ -76,6 +78,8 @@ def measure(
             if is_air(agent.type_id) and not agent.lost and max(abs(agent.pos[0] - 2), abs(agent.pos[1] - 2)) > 1:
                 in_smoke += truth.plume_grid[agent.cell[1], agent.cell[0]] >= PLUME_NO_FLY_THRESHOLD
     outcomes = mission.end()
+    if look is not None:
+        look(mission)
     return _metrics(mission, outcomes, latency, churn, in_smoke, opened, reviews, hindsight, duration_s)
 
 

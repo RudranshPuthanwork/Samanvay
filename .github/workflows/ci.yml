@@ -18,7 +18,13 @@ jobs:
       - run: ruff check . && ruff format --check .
       - run: mypy
       - run: lint-imports
-      - run: pytest -q -n auto
+      - run: pytest -q -n auto --cov=samanvay --cov-report=json:coverage.json
+      - run: python scripts/coverage_by_package.py coverage.json >> "$GITHUB_STEP_SUMMARY"
+      - name: One full mission, signed, checked and run again
+        run: |
+          python -m samanvay run --zone bandra --seed 7
+          python -m samanvay verify-log runs/*.jsonl
+          python -m samanvay replay runs/*.jsonl
   console:
     runs-on: ubuntu-latest
     steps:
@@ -31,3 +37,41 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+  website:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: pip install -r requirements.lock
+      - run: npm ci
+      - run: npm run build:site
+      - name: The browser and the local Python make the same decisions
+        run: node scripts/check-runtime.mjs python
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install typst==0.15.2
+      - run: python paper/build.py samanvay-report.pdf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: samanvay-report
+          path: samanvay-report.pdf

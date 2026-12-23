@@ -6,3 +6,6 @@ docs
 .venv
 *.md
 .import_linter_cache
+bench/results.json
+paper
+results

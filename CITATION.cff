@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+title: "SAMANVAY: a planner for rescue swarms that separates facts from values"
+message: "If you use this software, please cite it as below."
+type: software
+authors:
+  - name: "The SAMANVAY authors"
+version: 3.0.0
+license: MIT

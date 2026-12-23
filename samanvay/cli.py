@@ -147,6 +147,15 @@ def cmd_evaluate(args: argparse.Namespace) -> None:
             print(f"{mark}  {row['n']}. {row['measure']}: {row['result']} (target: {row['target']})")
         return
 
+    if args.experiment == "recheck":
+        from samanvay.eval.recheck import recheck
+
+        args.out.mkdir(parents=True, exist_ok=True)
+        again = recheck(args.registry, args.n or 40, args.workers)
+        (args.out / "recheck.json").write_text(json.dumps(again, indent=1) + "\n", encoding="utf-8", newline="\n")
+        print(f"{again['same']} of {again['missions']} missions gave the registered results. {again['losses']}")
+        return
+
     makers: dict[str, Callable[..., Iterator[experiments.Job]]] = {
         "main": experiments.main_jobs,
         "stress": experiments.stress_jobs,
@@ -276,8 +285,8 @@ def build_parser() -> argparse.ArgumentParser:
     check.set_defaults(func=cmd_verify_log)
 
     evaluate = commands.add_parser("evaluate", help="run a preregistered experiment")
-    evaluate.add_argument("experiment", choices=("main", "stress", "random", "crawler", "summary"))
-    evaluate.add_argument("--n", type=int, help="seeds per family, or missions; default as preregistered")
+    evaluate.add_argument("experiment", choices=("main", "stress", "random", "crawler", "summary", "recheck"))
+    evaluate.add_argument("--n", type=int, help="seeds per family, or missions; for recheck, one mission in n")
     evaluate.add_argument("--workers", type=int, default=4)
     evaluate.add_argument("--registry", type=Path, default=ROOT / "results" / "registry.jsonl")
     evaluate.add_argument("--out", type=Path, default=ROOT / "public", help="folder for the summary")
