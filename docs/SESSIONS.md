@@ -1,206 +1,135 @@
 # SAMANVAY: Claude Code sessions
 
-`docs/PLAN.md` has eight milestones. This file splits them into 29 sessions (plus 2 optional), each sized to fit in one Claude Code context window, with the model to use and the prompt to paste.
+M0 is built, along with most of M1 and M2. This file lists what remains: one check on your PC, then 19 sessions, then 2 optional ones. Each session fits in one Claude Code context window. The old prompts for finished sessions are in git history.
 
 ## How to run any session
 
 ```powershell
 cd D:\Samanvay
+git status
 claude
 ```
 
-1. Type `/model` and pick the model named for the session. Press Shift+Tab until the mode shows plan mode.
-2. Paste the session prompt. Read the plan Claude shows, correct it, approve it.
-3. Review the result. Run `/clear` (or open a new `claude` window) before the next session. Continuity comes from `docs/HANDOFF.md` and `docs/status.md`, which every session reads at the start and rewrites at the end (the session protocol is in `CLAUDE.md`, so the prompts below do not repeat it).
-4. Push to GitHub yourself when you are happy. Claude Code never pushes or deploys without asking.
+1. `git status` should say the working tree is clean. If it does not, commit or ask Claude Code what changed.
+2. Type `/model` and pick the model named for the session. Press Shift+Tab until the mode shows plan mode.
+3. Paste the prompt. Read the plan. Ask about anything you could not explain to someone else. Then approve it.
+4. When it finishes, look at the app yourself, then run `/clear` before the next session. `docs/HANDOFF.md` and `docs/status.md` carry the memory between sessions.
+5. Push to GitHub yourself. Claude Code is blocked from pushing by `.claude/settings.json`.
 
-**Model rule.** Opus for work that touches many modules at once, correctness-critical logic, statistics, the Python-in-browser runtime, and research writing. Sonnet for scoped implementation against an existing contract: UI wiring, layers, tests of known behaviour, docs, configuration. **Switch rule:** if Sonnet fails the same fix twice, `/model opus` for that fix, then switch back. This split comes from published comparisons that recommend the larger model for architecture and multi-file changes and the smaller one for well-scoped, high-volume work; treat it as a sensible default, not a measured fact about your repo.
+**Which model.** Opus for logic that spans many modules, statistics, the browser runtime and research writing. Sonnet for well-defined work: screens, configuration, documents. If Sonnet fails at the same fix twice, switch with `/model opus` for that fix.
 
-**Re-plan checkpoint.** The boundaries from session 0.2 onward depend on what the audit in 0.1 finds. After 0.1, paste me the audit summary and I will adjust the sessions that follow.
+**If a session runs out of room,** tell it: `Stop here. Update docs/HANDOFF.md with exactly what is done and what is left, commit, and stop.` Then `/clear` and paste: `Continue the session described in docs/HANDOFF.md.`
+
+**Three habits that catch most problems**
+
+- Ask `Show me the test that would fail if this were wrong.`
+- Ask `What did you not check?`
+- After each session run `python -m samanvay doctor` and play one mission.
 
 ## Overview
 
 | Session | Model | What | Needs you |
 |---|---|---|---|
-| **M0 Audit and stabilise** | | | |
-| 0.1 | Opus | Housekeeping and the full audit (read, run, report) | Install Claude Code, commit a snapshot |
-| 0.2 | Opus | Fix backend and logic defects found | |
-| 0.3 | Sonnet | Fix front-end defects; close M0 | Look at screens |
-| **M1 Engineering foundation** | | | |
-| 1.1 | Sonnet | Repo layout, typing, lint, Docker, task runner | |
-| 1.2 | Opus | Real test suite, and fix the bugs it finds | |
-| 1.3 | Sonnet | Vitest, GitHub Actions CI, coverage, ADRs, repo files; close M1 | Create GitHub repo |
-| **M2 Console complete** | | | |
-| 2.1 | Opus | Zone data pipeline, coordinate transform, five cached zones | Internet for OSM |
-| 2.2 | Opus | Mumbai PMTiles basemap, MapLibre and deck.gl renderer, 2D fallback | `pmtiles` CLI download |
-| 2.3 | Opus | Swarm data payloads, ghost futures, belief contours | |
-| 2.4 | Sonnet | Wind field, tethers, trails, radio arcs, shockwave, camera moves | |
-| 2.5 | Opus | Interaction backend: geofence, override, scrubber, targeted events | |
-| 2.6 | Sonnet | Interaction front end on the map | |
-| 2.7 | Sonnet | Brief and Review stages, typography, accessibility, states; close M2 | Look at screens |
-| **M3 Compare, Walkthrough, Lab** | | | |
-| 3.1 | Opus | Compare mode | |
+| **0** | you, then Sonnet | Check M0 on your PC | Your eyes and your graphics card |
+| **M1** 1 | Sonnet | Coverage, browser test, licence, decision records | Create the GitHub repository and push |
+| **M2** 2A | Opus | Real ghost futures, damage inspection, clearer map | |
+| 2B | Sonnet | Accessibility and polish, close M2 | Look at the screens |
+| **M3** 3.1 | Opus | Compare mode | |
 | 3.2 | Sonnet | Walkthrough mode | |
-| 3.3 | Opus | Lab backend: scenario editing, plugin interface, fleet builder | |
-| 3.4 | Sonnet | Lab front end; close M3 | |
-| **M4 Browser runtime and Vercel** | | | |
-| 4.1 | Opus | Python in the browser (Pyodide worker), transport abstraction | |
-| 4.2 | Sonnet | Replay mode, deep links, phone layout, in-browser log verify | |
-| 4.3 | Sonnet (Opus if CSP or WASM trouble) | Vercel deployment, map hosting, CSP, smoke tests; close M4 | Vercel and storage accounts |
-| **M5 Evaluation** | | | |
-| 5.1 | Opus | Scenario families, baselines, protocol, preregistration | |
-| 5.2 | Opus | Held-out runs, USP study, robustness, misspecification, statistics | Long background runs |
-| 5.3 | Sonnet | Results surface, CSV export; close M5 | |
-| **M6 Case study** | | | |
-| 6.1 | Opus | Article text and figure contracts | |
-| 6.2 | Sonnet | Figures 1 to 4 | |
-| 6.3 | Sonnet | Figures 5 to 8, page layout; close M6 | |
-| **M7 Report and release** | | | |
-| 7.1 | Opus | Technical report with verified citations | |
-| 7.2 | Sonnet | README, repo hygiene, accessibility pass, final screenshots | |
-| 7.3 | Opus | Final audit, definition of done, v1.0.0 | Approve release |
-| **Optional, ask first** | | | |
-| 8.1 | Opus | Decentralised planner (CBBA) | |
-| 8.2 | Opus | ROS 2 adapter with PX4 simulation | WSL2 setup |
+| 3.3 | Opus | Lab backend | |
+| 3.4 | Sonnet | Lab front end, close M3 | |
+| **M4** 4.1 | Opus | Python in the browser | |
+| 4.2 | Sonnet | Replay mode, deep links, phone layout | |
+| 4.3 | Sonnet | Vercel, close M4 | Vercel and storage accounts |
+| **M5** 5.1 | Opus | Scenario families, baselines, targets written in advance | |
+| 5.2 | Opus | Held-out runs and statistics | Laptop on for hours |
+| 5.3 | Sonnet | Results view, close M5 | |
+| **M6** 6.1 | Opus | Article text and figure contracts | |
+| 6.2, 6.3 | Sonnet | Eight interactive figures, close M6 | |
+| **M7** 7.1 | Opus | Technical report with checked citations | |
+| 7.2 | Sonnet | Final README, accessibility, screenshots | |
+| 7.3 | Opus | Final audit and v1.0.0 | Approve the release |
+| Optional 8.1, 8.2 | Opus | Decentralised planner, ROS 2 | WSL2 for 8.2 |
 
-Sessions inside a milestone run in order. Do not skip ahead: 2.3 needs 2.2, 2.6 needs 2.5, 3.4 needs 3.3, 4.2 and 4.3 need 4.1, 5.3 needs 5.2, 6.2 and 6.3 need 6.1 and 4.1.
+Run them in order. If time is short, the strongest path is 0, 1, 2A, 3.1, 5.1, 5.2, 5.3, then M4.
 
 ---
 
-## M0: audit and stabilise
+## Session 0 (Sonnet): check M0 on your PC
 
-### 0.1 (Opus): housekeeping and audit
+Do these first, by hand:
 
-```
-Session 0.1. Read docs/PLAN.md section 1, the spec, DESIGN.md, docs/phase2.md and docs/phase3.md. This session changes almost no feature code.
-
-Housekeeping first: (a) fold any rules from .agents/rules/ into DESIGN.md and CLAUDE.md, then delete .agents/; (b) make scripts/slop-check.mjs accept file paths as arguments and check only those files, keeping the full-repo mode, so the edit hook in .claude/hooks/check-edit.mjs works; (c) add a .gitignore covering .venv, node_modules, dist, logs, *.pmtiles, .env and recorded runs over a few MB; (d) add the uppercase and letter-spacing rules from docs/phase2.md B3 to slop-check.
-
-Then the audit. Read the whole repository. Run every CLI command (serve and the web build in the background), the tests, the build and the design gate. Walk the ten beats of spec section 17 by hand in the running app. Write docs/audit-v3.md: one row per spec item (W0 to W6, C1 to C7) and per Phase 2 and Phase 3 item, with status works / partial / stub / missing / broken, the evidence (test name, command output, log lines), and the fix needed. Pay particular attention to: KPI values that do not follow Foresight, decision kinds that do not match real state changes, raw enum text in the log, the simulation running before any mission is confirmed, agents not visible, claims in docs that are not true (firewall called cryptographic, MIL-STD claims), and the Devanagari spelling (समन्वय).
-
-Do not fix anything large. End with a one-page summary of the audit ordered by severity, and propose which items belong to session 0.2 (backend) and 0.3 (front end).
-```
-
-### 0.2 (Opus): backend fixes
-
-```
-Session 0.2. Read docs/audit-v3.md and fix every backend and logic item it lists as broken, stub or partial. Work in order of severity.
-
-Rules: a KPI shown in the UI must come from the latest Forecast or the sim state, not constants. A DecisionRecord is only emitted when assignments or routes actually change; plain events are logged as events with their origin. Explanations come from the spec 6.7.1 templates (numbers, runner-up, FACT / VALUE / POLICY / SAFETY tag) and pass the fidelity test. The simulation stays paused until a mission is confirmed. Decision kinds match the frozen schema exactly. Anything outside the audit goes to HANDOFF.md under Found, not fixed.
-
-For every fix, add or update a test that fails before the fix and passes after. When all items are done, re-run the audit table, update statuses with evidence, and list what remains.
+```powershell
+cd D:\Samanvay
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.lock
+npm ci
+npm run build
+python -m samanvay doctor
+python -m samanvay serve
 ```
 
-### 0.3 (Sonnet): front-end fixes, close M0
+Open `http://127.0.0.1:8000`. Choose Vile Parle West, seed 5, press Load scenario, Check the objective, Confirm and start. At about 02:29 on the mission clock it should ask you to choose between more aid and less risk. For the frame rate, press F12, then Ctrl+Shift+P, type `frame rendering stats` and press Enter. Note the number while a mission runs in 3D.
+
+Then open Claude Code and paste:
 
 ```
-Session 0.3. Read docs/audit-v3.md and fix every front-end item it lists. Include: sentence-case labels (no uppercase, no letter-spacing above 0.01em), Plex Mono only for numerals and identifiers, no truncated strings, the real copyright symbol, all five agents visible on the map, factual empty / offline / error states, the paused pre-mission state (clock shows "awaiting mission"), and any blue edge glow or vignette in the CSS (remove it and add the pattern to slop-check).
+Session 0. M0 was built on Linux and has never run on this Windows machine. Do not add features.
 
-Then run the milestone-report skill for M0 and stop. Exit criterion from docs/PLAN.md section 1: every existing feature works end to end on the demo script, tests pass, design gate passes.
+Run every check in CLAUDE.md under Commands, then python -m samanvay doctor, then two full missions with python -m samanvay run (vile_parle_west seed 5 and dharavi seed 7), and verify-log and replay on both logs. Compare the survivor counts with the table in docs/milestones/M0.md: they should match exactly, because a seed fixes the whole run. If they differ, find the first decision that differs and explain why before changing anything.
+
+If Docker is installed, build and run compose.yaml and check /health and a mission in the browser. If not, leave it listed as untested.
+
+The frame rate I measured in 3D is: <number>. My comments after using the app are: <your comments>.
+
+Fix only what is broken on Windows, each with a test. Update docs/status.md: move what now works from "built and untested" to "built and tested". End with a list of anything in docs/milestones/M0.md that you could not confirm.
 ```
 
 ---
 
 ## M1: engineering foundation
 
-### 1.1 (Sonnet): layout, typing, lint, Docker
+Layout, strict typing, lint, 210 Python tests, 16 console tests, the container files and a CI workflow already exist.
+
+### 1 (Sonnet): coverage, browser test, licence, decision records
 
 ```
-Session 1.1. Read docs/PLAN.md section 4. Do the structural work only; no new features.
+Session 1. Read docs/PLAN.md section 4 and docs/status.md. Keep the current folder layout: src/ stays where it is, and no code moves.
 
-Move to the layout in section 4 (samanvay/, web/, paper/, docs/, docs/adr/, scripts/, tests/, bench/) using git mv, fixing imports, paths, scripts, the Vite config and CLAUDE.md commands as you go. Run the tests and build after each move. Make mypy --strict clean on core, w2, w4 and w5; ruff check and format clean; TypeScript strict with ESLint and Prettier, no unexplained any. Add a Dockerfile and docker compose file so one command starts local full mode on 127.0.0.1, and a justfile (or Makefile) with targets for install, test, lint, build, serve, evaluate. Verify the import-linter contracts still pass.
+Add: (a) coverage for the Python tests, reported per package, with a target of 85 percent on core, w2, w4, w5 and w6. Where a package is below it, add tests for behaviour that matters, not for lines. (b) A Playwright test that starts the real server, loads Vile Parle West seed 5, starts the mission at 20x, answers the escalation from the keyboard, ends the mission and checks that Review shows all three log checks passed. Run it here and as a separate CI job. (c) A full 30 minute mission in CI that fails on any shield violation or replay difference. (d) docs/adr/0001 to 0008 for the original decisions in spec section 3, one short page each, and stubs for hosting and Pyodide marked "decided, details in M4". (e) LICENSE, explaining MIT against Apache-2.0 to me before you pick, with a note that map data is ODbL. (f) CONTRIBUTING.md, CHANGELOG.md, CITATION.cff.
 
-If a move would break something you cannot fix, stop and ask. Update CLAUDE.md commands.
+If a test finds a real bug, fix it, keep the test and list it in docs/milestones/M1-bugs.md. Then run the milestone-report skill for M1 and stop. I will push and read the first CI run myself.
 ```
 
-### 1.2 (Opus): the real test suite
-
-```
-Session 1.2. Read docs/PLAN.md section 4 (Tests), spec sections 5.4, 6.6.1, 6.7.2, 10.6 and 13.2.
-
-Write the tests the spec requires, designed to catch real bugs: Hypothesis property tests for shield invariants I1 to I6 over random maps, routes and hazard fields (the shield must never approve a route into h >= 0.5); the auction never assigns an incapable agent and respects battery reserve; reserve computation is monotone in distance; schema validation of every message type; the truth/belief firewall (import-linter contract and an import-graph pytest); explanation fidelity over 1,000 generated records; replay determinism (identical log digest); hash-chain tamper detection and Ed25519 verification; lease expiry and reconciliation; the 10-minute smoke mission on F1_s0001 with schema and invariant checks.
-
-Whenever a test finds a real bug, fix the code, keep the test, and list the bug in docs/milestones/M1-bugs.md. Report the coverage per package.
-```
-
-### 1.3 (Sonnet): CI, Vitest, repo files, close M1
-
-```
-Session 1.3. Read docs/PLAN.md section 4. Add: Vitest unit tests for message reducers, coordinate and deep-link helpers as they exist; a GitHub Actions workflow (lint, mypy, pytest with coverage, design gate, typecheck, build, smoke mission) and a separate end-to-end job using Playwright that runs only in CI (a skeleton test that loads the app and checks the connection state); a coverage report with a stated target (85 percent on core, w2, w4, w5, w6); ADRs in docs/adr/ for RD-1 to RD-8 from spec section 3 plus the hosting, licence and map-stack decisions (leave Vercel and Pyodide ADRs as stubs marked "decided, details in M4"); LICENSE (propose MIT or Apache-2.0 and explain the choice in an ADR, noting the ODbL data attribution); CONTRIBUTING.md, CHANGELOG.md, CITATION.cff.
-
-Then run the milestone-report skill for M1 and stop. I will create the GitHub repository and push before you start M2.
-```
+After it: create the GitHub repository, push, and open the Actions tab. If a job is red, paste its log into Claude Code and ask for the cause before the fix.
 
 ---
 
 ## M2: console complete
 
-### 2.1 (Opus): zone data and coordinates
+Zones, the city map, the 3D renderer, the flat fallback, wind and closed zones, operator orders, look back, Brief and Review already exist.
+
+### 2A (Opus): ghost futures, inspection, clearer map
 
 ```
-Session 2.1. Read docs/phase3.md sections 1, 2 and 4, and spec section 6.1.1.
+Session 2A. Read docs/phase2.md B2, docs/phase3.md section 5, spec section 6.5, docs/adr/0009 and samanvay/w4.
 
-Build one tested coordinate module: simulation cell <-> UTM 43N metres <-> longitude/latitude (pyproj). Tests: zone corners round-trip within 1 cm; a cell centre lands on the right footprint.
+1. Real ghost futures. Foresight simulates 64 futures but sends only outcomes and planned routes. Send where agents ended up: for each candidate plan, a capped sample of futures showing each agent's path to the point where it was lost or the horizon ended. Bump the schema, keep the message small and report its size. Draw them as thin faint lines for the marked plan only. If they add nothing the routes do not already show, tell me and leave them out.
+2. Damage must not be confused with belief. In 3D, belief shading over standing buildings looks like the rubble colour. Fix it so that a first-time viewer can tell them apart in both themes, and write the rule in DESIGN.md.
+3. Inspection. Clicking a building shows what the base knows: mapped or estimated height, cells known to be fallen, chance of a survivor there, last look and by whom. Everything comes from the server's belief state and never from the truth. Add a test that the reply does not change when only the hidden truth changes.
+4. An event marker where an aftershock hit, and an operator choice of epicentre on the Brief stage that goes into the scenario and the run log, so that replay still works.
 
-Build the build-time zone pipeline with osmnx (timeouts, retries, caching, progress logging, run in the background with a log under logs/): roads by class, buildings with heights (use building:levels or height tags; estimate from footprint area otherwise and record which were estimated), water, rasterised to the 64 x 48 grid at 10, 15 and 20 m cell sizes. Produce cached zone files for Vile Parle West (default, near 19.1075, 72.8370), Andheri, Bandra, Dharavi and Colaba, each validated against the ScenarioManifest schema. Ship the caches (check sizes; they must be small enough for git). Add the offline zone-library API and the refusal states for uncached zones.
-
-Overpass can be slow: do not run it in the foreground. Report each zone's size, building count and share of estimated heights.
+Add tests for each. Measure forecast time before and after. It must not get more than 10 percent slower.
 ```
 
-### 2.2 (Opus): Mumbai basemap and renderer
+### 2B (Sonnet): accessibility and polish, close M2
 
 ```
-Session 2.2. Read docs/phase3.md section 3 and docs/phase2.md B1. Needed from the owner: the pmtiles CLI binary (tell me exactly where to download it and where to put it) and internet for the extract.
+Session 2B. Read DESIGN.md, docs/phase2.md section C and docs/PLAN.md section 8.
 
-Install maplibre-gl, react-map-gl, @deck.gl/maplibre, pmtiles and the deck.gl packages. Extract Mumbai to mumbai.pmtiles with pmtiles extract (find the real bbox from the OSM boundary; sanity range about 72.76, 18.88 to 73.02, 19.32); report the file size and trim max zoom if it is over about 300 MB. Serve it from FastAPI with verified HTTP range support. Write our own MapLibre style from the DESIGN.md tokens (no text or icon layers, so no glyph or sprite files). Implement DeckMapRenderer behind the existing MapRenderer interface with MapLibreOverlay in interleaved mode, extruded buildings for the active zone, orientation labels via TextLayer in IBM Plex Sans, the dimmed city outside the zone, the zone rectangle with corner ticks and scale bar, attribution, and the camera presets. Keep the Canvas 2D renderer as the one-click 2D plate fallback and switch to it automatically if WebGL context is lost.
+Walk every screen in both themes at 1920x1080 and 1366x768 and fix what is unclear to someone seeing it for the first time. Then accessibility to WCAG 2.1 AA: run axe through Playwright, do a full keyboard-only mission, check focus order and visible focus, screen reader names for the map, chart and log updates, and reduced motion. Keep percentages from wrapping between the number and the sign. Check long text, a dropped connection, a missing map file, a second browser tab and a mission with one survivor (Colaba seed 7).
 
-Verify with Wi-Fi off that nothing requests an external host. Report frame rate at 1920 x 1080 in Strategic and in a zone.
-```
-
-### 2.3 (Opus): swarm payloads and core layers
-
-```
-Session 2.3. Read docs/phase2.md B2 items 1 and 2, spec sections 6.5 and 8.3.
-
-Define the message payloads that expose what the visuals need, versioned in the frozen schemas: per-candidate rollout path samples from Foresight (a capped, down-sampled subset of the 64 futures), the belief grid, wind vector, agent altitude bands, lease state. Keep message sizes bounded and measure them.
-
-Then implement two deck.gl layers driven only by that data: ghost futures (thin low-alpha paths of the current and candidate plans; the fan visibly tightens when one plan dominates) and belief contours (d3-contour isolines that collapse as cells are scanned). Add tests for the payload builders and the contour generation. Report message sizes and frame rate with both layers on.
-```
-
-### 2.4 (Sonnet): remaining visual layers
-
-```
-Session 2.4. Read docs/phase2.md B2 items 3 to 8 and B3, docs/phase3.md section 6. Using the payloads from 2.3, implement: wind flow particles (1 px, low alpha, advected by the real wind vector, count adapts to frame rate), altitude tethers and ground shadow markers for drones, time-fading trails in a warm neutral (no glow), radio-link arcs with width by link margin and dashed safety colour when broken, the lease ring on silent agents, plume polygon with dashed forecast boundary, damage as building height and tone, the square-edged event shockwave from the real epicentre, and the camera choreography (establishing move on zone entry, flight to the survivor on escalation, return on answer, one easing curve).
-
-Every layer reads live state; delete anything that does not encode state. Respect prefers-reduced-motion. Run slop-check. Report frame rate with all layers on and the automatic degradation behaviour.
-```
-
-### 2.5 (Opus): interaction backend
-
-```
-Session 2.5. Read docs/phase3.md section 5 and spec sections 5.3.8, 6.6.1, 6.6.2, 6.7.3.
-
-Build the server side of the interactions as new or extended message types (schema version bump with tests): targeted event injection with a position or agent id and origin recorded; operator geofence polygons that go through shield invariant I3 and are logged; operator task override (assign to agent) that passes through the shield and is refused with a logged reason when unsafe; epicentre placement and the strategic intensity field with district damage ranking (city-scale decay length declared as an ASSUMPTION constant, labelled simulated); a time-scrubber API that reconstructs past state from the signed log without a second simulation; inspect queries for a building and a survivor (damage class, collapse probability, belief mass, posterior, attached task).
-
-Property-test the shield with operator polygons and overrides. No front-end work except mock fixtures.
-```
-
-### 2.6 (Sonnet): interaction front end
-
-```
-Session 2.6. Read docs/phase3.md section 5. Wire the map to the backend from 2.5: zone picker (hover rectangle, click to select, fly-in), epicentre placement, targeted injection (choose event, then click the map or an agent; crosshair and a one-line hint; Esc cancels), agent focus with Follow, building and survivor inspect readouts (flat readout in Plex Mono, no bubble with a tail), no-fly polygon drawing, right-click task override with the refusal shown in the log, escalation option preview (hover or focus shows that plan's routes and ghost futures and frames the camera), log row to map, time scrubber in Operate, camera presets, and keyboard shortcuts (Space, 1 to 5, F, Esc, arrow keys, ? opens a text shortcut sheet).
-
-Everything wired to real messages; no faked state. Add Vitest tests for the reducers and input state machine. Run slop-check and the build.
-```
-
-### 2.7 (Sonnet): Brief, Review, polish, close M2
-
-```
-Session 2.7. Read docs/PLAN.md sections 2.1, 2.5 and 8, docs/phase2.md section C, spec sections 19.1 and 19.2.
-
-Build the Brief stage (scenario and seed, zone preview, agent roster and capabilities, commander policy with presets and the optional exchange rate sent as a real POLICY_SET message logged as a decision, mission field with the phase list shown for confirmation) and the Review stage (after-action report, replay scrubber, decision table with explanations, escalation history, shield interventions, hash chain shown as a visible sequence with verify-log status, evidence view reading registry.jsonl and showing "not yet measured" where empty). The stage switch is a single header control, not a sidebar.
-
-Then the polish pass: loading, empty, error, offline and disconnected states as plain facts; error boundaries per panel; WCAG 2.1 AA (contrast, keyboard, visible square focus, labels, reduced motion); light theme contrast. Run the design-reviewer and evidence-auditor subagents and fix must-fix items, then the milestone-report skill for M2 and stop. Include screenshots at 1920 x 1080 and 1366 x 768 if a screenshot tool exists; otherwise list the exact views for me to check.
+Add a "?" shortcut that opens a plain text list of the keyboard shortcuts. No new features beyond that. Run design-reviewer and evidence-auditor, fix must-fix items, save screenshots to docs/screens/M2, then run the milestone-report skill for M2 and stop.
 ```
 
 ---
@@ -210,7 +139,7 @@ Then the polish pass: loading, empty, error, offline and disconnected states as 
 ### 3.1 (Opus): compare mode
 
 ```
-Session 3.1. Read docs/PLAN.md section 2.2 and spec section 10.2. Build Compare mode: two independent engine instances run the same scenario, seed and injected-event list (events are applied by sim time to both), with one shared clock and synchronised cameras. Baselines B0, B1, B2 selectable (B3 only if OR-Tools is available locally; say so in the UI when it is not). Live counters per side (expected aid, survivors aided, P1 failures, duplicated work, agent losses, escalations). A divergence strip finds the first decision where the runs differ and lets the user click through to it on both sides. Determinism tests: identical seeds and events give identical results on both sides when the policy is the same.
+Session 3.1. Read docs/PLAN.md section 2.2, spec section 10.2 and docs/adr/0010. The baselines do not exist yet: write them in this session as separate policies behind one interface, each with its own tests, and check that B0 to B2 really behave as spec section 10.2 describes and share no planner code that would hide a difference. Build Compare mode: two independent engine instances run the same scenario, seed and injected-event list (events are applied by sim time to both), with one shared clock and synchronised cameras. Baselines B0, B1, B2 selectable (B3 only if OR-Tools is available locally; say so in the UI when it is not). Live counters per side (expected aid, survivors aided, P1 failures, duplicated work, agent losses, escalations). A divergence strip finds the first decision where the runs differ and lets the user click through to it on both sides. Determinism tests: identical seeds and events give identical results on both sides when the policy is the same.
 
 Backend and a minimal view only; polish comes later. Keep CPU use sane and measure frame rate and tick rate with both engines running.
 ```
@@ -224,7 +153,7 @@ Session 3.2. Read docs/PLAN.md section 2.3 and spec section 17. Build Walkthroug
 ### 3.3 (Opus): lab backend
 
 ```
-Session 3.3. Read docs/PLAN.md section 2.4 and spec section 5.5. Implement: the AgentTypeSpec and TaskTypeSpec plugin protocols exactly as specified and the inspection_crawler example (about 40 lines) that receives tasks it is capable of with zero planner changes (test this); scenario editing operations (set epicentre, paint rubble, water and no-fly cells, place hidden survivors with urgency marked as ground truth and lab-only, set wind, schedule events) producing a ScenarioManifest validated by the same schema, with save and load; fleet roster editing with validation (capabilities, traversable classes, endurance, radio range). Plugins load from validated declarative JSON, never from arbitrary code. Add tests, including a Hypothesis test that random valid scenarios generate and run without exceptions.
+Session 3.3. Read docs/PLAN.md section 2.4, spec section 5.5, samanvay/core/zones.py and samanvay/sim/scenario_generator.py. An edited scenario must be stored in the run log so that replay can rebuild it. Implement: the AgentTypeSpec and TaskTypeSpec plugin protocols exactly as specified and the inspection_crawler example (about 40 lines) that receives tasks it is capable of with zero planner changes (test this); scenario editing operations (set epicentre, paint rubble, water and no-fly cells, place hidden survivors with urgency marked as ground truth and lab-only, set wind, schedule events) producing a ScenarioManifest validated by the same schema (bump the schema version), with save and load; fleet roster editing with validation (capabilities, traversable classes, endurance, radio range). Plugins load from validated declarative JSON, never from arbitrary code. Add tests, including a Hypothesis test that random valid scenarios generate and run without exceptions.
 ```
 
 ### 3.4 (Sonnet): lab front end, close M3
@@ -240,11 +169,11 @@ Session 3.4. Build the Lab UI for the backend from 3.3: scenario editor on the m
 ### 4.1 (Opus): Python in the browser
 
 ```
-Session 4.1. Read docs/PLAN.md section 3 items 2 and 5. The hosted version cannot run FastAPI, so the same Python package runs in a Web Worker with Pyodide.
+Session 4.1. Read docs/PLAN.md section 3 items 2 and 5, and samanvay/server/session.py. The hosted version cannot run FastAPI, so the same Python package runs in a Web Worker with Pyodide.
 
 First verify, against the current stable Pyodide release's package list, that numpy, scipy, pydantic, pydantic_core, cryptography, shapely and pyproj are available at versions compatible with our lock file; ortools is not, so B3 is local-only. Pin one release in an ADR (CDN versus self-hosting only the needed packages; measure each download size).
 
-Replace the WebSocket transport with a transport interface carrying the same message types: WebSocket transport (local) and Worker transport (hosted). The UI must not know which is active. Handle boot with real progress (megabytes loaded), and failure with automatic fallback to Replay mode. Measure rollout speed in the worker; if too slow, lower N in browser mode and show N in the Foresight panel. Run the deterministic smoke mission in the worker and compare its log digest with the native run (they should match, or the difference must be explained).
+Replace the WebSocket transport with a transport interface carrying the same message types: WebSocket transport (local) and Worker transport (hosted). The UI must not know which is active. Handle boot with real progress (megabytes loaded), and failure with automatic fallback to Replay mode. Measure forecast time in the worker. The number of futures must depend only on the mode, never on measured speed, because that would break replay (docs/adr/0010). If 64 is too slow, choose a fixed lower N for the browser, store it in the run log and show it in the Foresight panel. Run the deterministic smoke mission in the worker and compare its log digest with the native run (they should match, or the difference must be explained).
 
 Build and run the worker in a browser through the app (dev server in the background). Report boot time, download size and tick rate.
 ```
@@ -272,9 +201,9 @@ Do not run any vercel command or push without asking. Then the milestone-report 
 ### 5.1 (Opus): families, baselines, protocol
 
 ```
-Session 5.1. Read docs/PLAN.md section 5 and spec sections 6.1.6, 7.3 and 10. Implement scenario families F1 to F4 (F2 flood, F3 industrial fire, F4 night and degraded comms), baselines B0, B1, B2 and B3 (OR-Tools prize-collecting routing with a 1 s limit, local only), the E-thr and E-util escalation variants for the USP study, the paired-by-seed runner, the registry (scenario, seed, policy, metric, value, commit), and the evaluation freeze check (registry rejects held-out runs from any commit other than the eval-freeze tag).
+Session 5.1. Read docs/PLAN.md section 5, spec sections 6.1.6, 7.3 and 10, and docs/adr/0010. First review with me every modelling choice in ADR 0010, because they are frozen after this session. Then implement scenario families F1 to F4 (F2 flood, F3 industrial fire, F4 night and degraded comms), baselines B0, B1 and B2 (reuse the ones from session 3.1) and B3 (OR-Tools prize-collecting routing with a 1 s limit, local only), the E-thr and E-util escalation variants for the USP study, the paired-by-seed runner, the registry (scenario, seed, policy, metric, value, commit), and the evaluation freeze check (registry rejects held-out runs from any commit other than the eval-freeze tag).
 
-Tune only on F1 seeds 0 to 49. Then write docs/preregistration.md containing every target from the spec (and any you add), commit it, and create the eval-freeze git tag. Stop there: do not run held-out seeds in this session. Test the runner on a handful of seeds and verify paired statistics code against known values (bootstrap interval and Wilcoxon with Holm correction on synthetic data).
+The runner covers all five real zones. Tune only on F1 seeds 0 to 49. Seeds 5, 7, 11, 13 and 42 were already used while building. Then write docs/preregistration.md containing every target from the spec (and any you add), commit it, and create the eval-freeze git tag. Stop there: do not run held-out seeds in this session. Test the runner on a handful of seeds and verify paired statistics code against known values (bootstrap interval and Wilcoxon with Holm correction on synthetic data).
 ```
 
 ### 5.2 (Opus): held-out runs and studies
@@ -328,7 +257,7 @@ Citations: for every reference, open the original source (publisher or proceedin
 ### 7.2 (Sonnet): README, hygiene, accessibility, screenshots
 
 ```
-Session 7.2. Write README.md (what it is, one-link live demo, a short honest results summary generated from the registry, architecture at a glance, how to run locally and with Docker, how to run tests, repository layout, limitations, licence and data attributions) with no emoji and no marketing language. Finish CONTRIBUTING, CHANGELOG, CITATION.cff. Run a full accessibility pass (contrast in both themes, keyboard-only tour of every surface, labels, focus, reduced motion) and fix issues. Capture screenshots of every surface at 1920 x 1080, 1366 x 768 and phone width into docs/screens/final/ (or list views for me to check by eye if there is no screenshot tool), and the live site's first-load time.
+Session 7.2. Rewrite README.md, starting from the current one (what it is, one-link live demo, a short honest results summary generated from the registry, architecture at a glance, how to run locally and with Docker, how to run tests, repository layout, limitations, licence and data attributions) with no emoji and no marketing language. Finish CONTRIBUTING, CHANGELOG, CITATION.cff. Run a full accessibility pass (contrast in both themes, keyboard-only tour of every surface, labels, focus, reduced motion) and fix issues. Capture screenshots of every surface at 1920 x 1080, 1366 x 768 and phone width into docs/screens/final/ (or list views for me to check by eye if there is no screenshot tool), and the live site's first-load time.
 ```
 
 ### 7.3 (Opus): final audit and release

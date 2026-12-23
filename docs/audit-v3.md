@@ -295,3 +295,25 @@ The evaluation ran from a temporary directory, so the tracked `registry.jsonl` i
 **Stop showing the evidence now.** Remove the evidence numbers in 0.2a and show `No valid evaluation yet`, with the real one in M5. It is the riskiest thing in the repository for a reader who trusts it, and one small change removes the risk.
 
 **The rest stays where the plan has it.** VoI and shedding can move to M5 with the label removed from the UI. Zones feeding the sim stay in M2 (2.1), which means M0's exit criterion needs to accept the synthetic grid until then.
+
+## 12. Where each finding stands after M0 (23 December 2026)
+
+The rows above are kept as they were found. This table follows the numbering of section 11.
+
+| # | Finding | Now | Evidence |
+|---|---|---|---|
+| 1 | Foresight is not a forecast | fixed | `samanvay/w4`, `tests/test_foresight.py` |
+| 2 | Evidence is an artefact | removed, real one in M5 | `evaluate` and the Review stage say there is no valid evaluation |
+| 3 | Invented numbers in explanations | fixed | `tests/test_records.py` checks every number against the record |
+| 4 | Signature was a typed string | fixed | `verify-log`, and the checks shown in Review |
+| 5, 6 | Search and delivery cannot work | fixed | Ten full missions in `docs/milestones/M0.md` |
+| 7 | False shield trigger at launch | fixed | `tests/test_shield.py` |
+| 8 | Smoke never closes an area, wind does nothing | fixed | `tests/test_physics.py` |
+| 9 | Shield checks only destinations | fixed | Property test over whole routes |
+| 10 | Crashes and silent failures | fixed | `tests/test_mission.py`, `tests/test_cli.py` |
+| 11 | Events twice, speed squared, path traversal | fixed | `tests/test_simulator.py`, `tests/test_server.py` |
+| 12 | Leases, decision kinds, confirmation | fixed | `tests/test_mission.py` |
+| 13 | Fabricated visuals | removed | Real ghost futures are session 2A |
+| 14 | Controls that do nothing | seed, zone and policy work; judge mode, family and cell size removed | `tests/test_server.py`, screenshots |
+| 15 | No Pareto plot, no event rows, unreadable agents | fixed | `docs/screens/M0` |
+| 16 | Contrast, motion, type sizes | fixed in the tokens and components; a screen reader pass is still to do | session 2B |

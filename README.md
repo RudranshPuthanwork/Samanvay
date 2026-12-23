@@ -1,95 +1,79 @@
 # SAMANVAY
 
-Offline mission-orchestration system for a heterogeneous robot and drone swarm.
-ELEVATE 1.0 (Problem Statement EL-05).
+SAMANVAY (समन्वय, coordination) plans and supervises a mixed team of rescue robots after an earthquake, on one laptop with no internet. The robots and the disaster are simulated. The planner, the forecasts and the safety checks are real code that runs live.
 
-## System Overview
+It began as an entry for ELEVATE 1.0, problem statement EL-05.
 
-SAMANVAY coordinates mixed aerial and ground assets (scouts, cargo drones, ground rovers, and mobile radio relays) for urban search and rescue.
+![The console asking the commander to choose between two plans](docs/screens/M0/3-escalation-1920x1080.png)
 
-Key capabilities:
-- **Offline Single-Process Architecture**: Operates on a field laptop with all network access disabled; serves a console and WebSocket bound to 127.0.0.1.
-- **Fact/Value Autonomy**: Foresight Monte Carlo rollout engine (N=64, H=600s, Common Random Numbers) evaluates candidate plans; bootstrap paired-difference test separates autonomous switches (FACT dominance) from human escalations (VALUE trade-offs with Pareto options).
-- **Independent Safety Shield**: Monitors invariants I1-I6 (no-fly plume breach, dynamic battery reserve, geofence, altitude separation, payload validity) and forces HOLD or RTB overrides.
-- **Cryptographic Audit Log**: Every decision is hash-chained with SHA-256 and digitally signed at mission completion using Ed25519.
-- **Strict Truth/Belief Firewall**: Planners and rollouts operate strictly on the BeliefState; Ground truth (TruthWorld) is isolated in simulation and evaluation.
+## The idea
 
-## Environment and Dependencies
+Most planners give one answer. SAMANVAY asks a question first: is this decision a matter of fact, or a matter of values?
 
-- Python: 3.11 (`.venv`, pinned in `requirements.lock`)
-- Node.js: 20 LTS (`package.json`, pinned in `package-lock.json`)
-- Fonts: Locally bundled IBM Plex Sans and IBM Plex Mono (no external CDN)
+1. When something changes, it builds several plans and tries each one in the same 64 simulated futures.
+2. If one plan is credibly better or equal on every count, that is a **fact**. The system switches to it and explains why.
+3. If one plan helps more people but risks losing a robot, that is a **value** judgement. The system shows the trade and asks the commander. If nobody answers in 30 s, it takes the marked default.
 
-## Installation
+## What happens in a mission
 
-```bash
-# 1. Python virtual environment
+- Two scout drones search. Their cameras miss people and raise false alarms, so every report is checked before a rescue is sent.
+- A cargo drone and a ground rover carry medical kits. A relay drone keeps the team in radio contact.
+- Smoke spreads with the wind, aftershocks block streets, radio links drop and batteries drain.
+- A separate safety shield checks every order, including the commander's.
+- Every decision goes into a signed log. The log can be checked for changes, and the mission can be run again from it.
+
+Missions run on real streets in Vile Parle West, Andheri, Bandra, Dharavi and Colaba, or on a practice grid.
+
+## Run it
+
+Needs Python 3.11 and Node.js 20 or later. In Windows PowerShell:
+
+```powershell
 python -m venv .venv
-.\.venv\Scripts\pip install -r requirements.lock
-
-# 2. Node packages
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.lock
 npm ci
-```
-
-## Build and Quality Gates
-
-```bash
-# 1. Run design lint gate and compile frontend console
 npm run build
-
-# 2. Run Python test suite (firewall, crypto, shield, foresight, auction)
-.\.venv\Scripts\pytest
-
-# 3. Verify offline self-check
-.\.venv\Scripts\python -m samanvay.cli doctor --offline
+python -m samanvay serve
 ```
 
-## Running the System
+Open `http://127.0.0.1:8000`. For the question in the picture, load Vile Parle West with seed 5, start the mission and wait about two and a half simulated minutes.
 
-### Start the Console Server
+| Command | What it does |
+|---|---|
+| `python -m samanvay serve` | Runs the console |
+| `python -m samanvay run --zone bandra --seed 7` | Runs one mission without the console and signs its log |
+| `python -m samanvay verify-log runs\<file>.jsonl` | Checks that a log has not been changed |
+| `python -m samanvay replay runs\<file>.jsonl` | Runs the mission again and compares every decision |
+| `python -m samanvay doctor` | Checks this machine |
 
-```bash
-.\.venv\Scripts\python -m samanvay.cli serve --host 127.0.0.1 --port 8000
-```
-Open `http://127.0.0.1:8000` in a browser.
+## Results
 
-### Headless Mission Execution
+No valid evaluation yet. Earlier numbers were removed because they compared the system with stand-ins that shared its bugs. A fair comparison, with targets written down before the runs, is milestone 5.
 
-```bash
-.\.venv\Scripts\python -m samanvay.cli run --duration 60
-```
+## Limits
 
-### Benchmark Evaluation
+- It is a simulation. No real robot has flown with it.
+- Survivors, damage, smoke and the base position are invented. Streets and buildings are what OpenStreetMap volunteers have mapped, and unmapped ground counts as open.
+- One earthquake family exists. Flood, fire and night scenarios are planned.
+- Sensor quality, battery drain and smoke danger are stated assumptions, marked in `samanvay/core/constants.py`.
+- The log signature shows that a file has not changed since this machine wrote it. It does not show who ran the machine.
 
-```bash
-.\.venv\Scripts\python -m samanvay.cli evaluate --runs 10
-```
+## How the code is laid out
 
-### Audit Decision Log
+| Folder | Role |
+|---|---|
+| `samanvay/core` | Messages, physics, grid, zones, signing |
+| `samanvay/sim` | The simulated world. Only this part knows where survivors are |
+| `samanvay/w1` to `w6` | Reading the objective, planning, communication, forecasting, safety, explaining |
+| `samanvay/run` | The mission loop, the signed log and replay |
+| `samanvay/server` | Local web server |
+| `src` | The console, in React |
+| `tests` | Python tests |
+| `docs` | Plan, sessions, status, decisions and reports |
 
-```bash
-.\.venv\Scripts\python -m samanvay.cli verify-log report.json
-```
+Import rules checked by tests keep the planner away from the hidden truth, and keep the safety shield independent of the planner.
 
-## Repository Structure
+## Data
 
-```
-├── samanvay/
-│   ├── core/           # Frozen models, constants, crypto, belief, and truth
-│   ├── sim/            # W0 Scenario Lab and physical simulator
-│   ├── w1/             # W1 Deterministic grammar mission understanding
-│   ├── w2/             # W2 Regret SSI auction, A* router, and ESA currency
-│   ├── w3/             # W3 Radio mesh, leases, reserve, and VoI comms queue
-│   ├── w4/             # W4 Foresight Monte Carlo rollouts and classifier
-│   ├── w5/             # W5 Safety shield invariants and escalation manager
-│   ├── w6/             # W6 Contrastive templates and fidelity testing
-│   ├── run/            # Central orchestrator wiring workstreams
-│   ├── server/         # FastAPI loopback server and WebSocket handler
-│   └── cli.py          # Unified CLI entry point
-├── src/                # React console conforming to DESIGN.md
-├── scripts/
-│   └── slop-check.mjs  # Design lint gate enforcing anti-vibe-coding rules
-├── tests/              # Test suite including truth/belief firewall AST checks
-├── DESIGN.md           # Visual design specification
-└── requirements.lock   # Pinned Python dependencies
-```
+Map data © OpenStreetMap contributors, Open Database License. The city map file was cut from the Protomaps build of the same data.

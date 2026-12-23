@@ -1,48 +1,37 @@
 # SAMANVAY status
 
-Updated at the end of session 0.1 (6 November 2026). Row-level evidence is in `docs/audit-v3.md`. The previous version of this file marked everything "Built & Tested"; that was not accurate.
-
-Checks: `pytest` 24 passed, `check:design` passed, `typecheck` passed, `build` passed. `ruff`, `mypy` and `lint-imports` fail. `npm run lint` does not exist.
+Updated 23 December 2026, on branch `feat/m0-honest-mission`.
 
 ## Built and tested
 
-- Hash-chained decision log, with tamper detection
-- Same-seed replay determinism (no `replay` command yet)
-- Radio graph and BFS connectivity
-- A* search, regret ordering in the auction
-- Workstream and shield import isolation
-- Coordinate transforms (Python and TypeScript agree to 7 decimals at three cells)
-- Mumbai PMTiles basemap, own map style, range requests for normal ranges
-- Design gate, including file arguments and the uppercase and letter-spacing rules
+- Simulated world: moving smoke, imperfect sensors, false alarms, batteries, radio drops, aftershocks, faults
+- Five real zones and a practice grid (buildings, roads and water from OpenStreetMap, 10 m cells)
+- Belief map that learns from every look, search sweeps and repeat sweeps
+- Regret auction with schedules and battery reserve, relay placement, leases, base radio queue
+- Foresight: every plan tried in the same 64 futures, paired comparison, fact, value and policy classes
+- Safety shield over whole routes, escalation with a timed default, operator orders and closed zones
+- Decision records with checked explanations, signed run log, `verify-log`, `replay`, `doctor`, `keygen`
+- Console: Brief, Operate and Review, 3D map with real buildings, flat plate, escalation with the trade-off chart, look back while paused, light theme
+- Import rules, strict typing, lint, design gate
 
 ## Built and untested
 
-- WebGL frame rate on real hardware (only software GL was read)
-- Dockerfile (Docker is not installed here)
-- Intensity rings in the strategic view (not visible in the headless capture)
+- Frame rate on a real graphics card (only software rendering was used)
+- Windows (everything ran on Linux; the code avoids Linux-only calls)
+- Dockerfile and `compose.yaml` (no Docker available)
+- GitHub Actions workflow (each command passes locally, the workflow has never run)
+- Screen reader use
 
 ## Partial
 
-- Truth/belief firewall (pytest passes, `lint-imports` fails, orchestrator reads truth)
-- Scenario generator (synthetic map only), grammar parser, ESA formula, auction bids
-- Computed reserve, relay placement, fact/value rule for two plans, shield checks, escalation manager
-- After-action report, all console panels C1 to C5 and C7, Brief, Operate and Review stages
-- Zone library, agent focus, log row to map, Operate scrubber, camera keys
-
-## Stub (looks finished, no real logic)
-
-- Foresight rollouts and TTI, the evaluation and registry, explanation fidelity test
-- Ed25519 signing at mission end, `doctor`, comms queue, search tasks
-- Ghost futures, building inspection, escalation preview, judge mode, families F2 to F4
-
-## Broken
-
-- Search and detection, VERIFY to DELIVER, energy and return, leases, plume and wind, scheduled events
-- Shield overrides and operator command checks, CRN, explanation templates
-- Targeted injection, no-fly polygon, operator override, `keygen`, simulation speed, multiple clients
+- Value of information: the base queue orders messages by urgency, not by how much they change a decision
+- Map layers: no ghost futures, tethers fade or event marker yet
+- Zones: one cell size (10 m), and unmapped ground counts as open
 
 ## Not started
 
-- Belief prior, candidate plan generation, mission confirmation, `replay`
-- Event rows in the log, Pareto plot, VoI, task shedding, shockwave, WebGL fallback
-- B3, USP study, robustness suite, CI, ADRs, and milestones M3 onward
+- Coverage report, licence, contributing guide, ADRs for the original research decisions
+- Compare, Walkthrough and Lab (M3)
+- Website version (M4)
+- Baselines, families F2 to F4, evaluation (M5)
+- Case study (M6), report and release (M7)

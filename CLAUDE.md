@@ -10,7 +10,7 @@ Offline-capable mission orchestration for a heterogeneous robot and drone swarm 
 - Run servers and watchers in the background (`run_in_background`), then check them with a request. Never block on `serve` or `npm run dev`.
 - Put timeouts on network calls. Slow jobs (evaluation, robustness suite, OSM import) run in the background and write a log under `logs/`.
 - Anything the owner must install or do by hand goes in a "Needed from you" list with exact Windows 11 PowerShell steps.
-- Commit in small, conventional commits. Do not push, and do not deploy to Vercel production, without asking.
+- Commit in small, conventional commits. Never push to GitHub: the owner does that by hand, and `.claude/settings.json` denies it. Do not deploy to Vercel production without asking.
 
 ## Session protocol (every session)
 
@@ -22,12 +22,15 @@ End: run the checks that apply to what changed (`pytest -q`, `npm run check:desi
 
 ## Commands (keep this section accurate as the repo changes)
 
-- Python env: `.\.venv\Scripts\Activate.ps1` (Windows). Python 3.11.
-- Serve locally: `python -m samanvay.cli serve --host 127.0.0.1 --port 8000` (background only)
-- Tests: `pytest -q` ; type check: `mypy samanvay` ; lint: `ruff check . && ruff format --check .`
-- Web: `npm run build` (runs the design gate first), `npm run check:design`, `npm run typecheck`. `npm run lint` is not set up yet (session 1.1). `node scripts/slop-check.mjs <file> ...` checks only the named files
-- Evaluation: `python -m samanvay.cli evaluate` writes `registry.jsonl`
-- Log integrity: `python -m samanvay.cli verify-log <report.json>` (a saved `/api/report`)
+- Python env: `.\.venv\Scripts\Activate.ps1` (Windows). Python 3.11. Install from `requirements.lock`.
+- Serve locally: `python -m samanvay serve` (background only). Options `--zone`, `--seed`, `--port`.
+- One mission without the console: `python -m samanvay run --zone bandra --seed 7`
+- Tests: `pytest -q -n 4` ; type check: `mypy` ; lint: `ruff check . && ruff format --check .` ; import rules: `lint-imports`
+- Web: `npm run build` (runs the design gate first), `npm run check:design`, `npm run typecheck`, `npm run lint`, `npm test`. `node scripts/slop-check.mjs <file> ...` checks only the named files
+- Evaluation: `python -m samanvay evaluate` says there is no valid evaluation yet. Milestone 5 builds it.
+- Log integrity: `python -m samanvay verify-log <run.jsonl>` and `python -m samanvay replay <run.jsonl>`
+- Machine check: `python -m samanvay doctor`
+- Zone grids: `python scripts/build_zone_grids.py` (needs `pmtiles` and `mapbox-vector-tile`, not in the lock)
 
 ## Architecture rules that must not break
 

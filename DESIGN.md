@@ -70,11 +70,11 @@ classes cannot be used.
 | `rule-strong` | `#414A53` | Panel outlines, emphasis rules |
 | `ink` | `#E8E6E1` | Primary text (warm off-white) |
 | `ink-2` | `#A9ADB1` | Secondary text |
-| `ink-3` | `#737A82` | Tertiary, disabled |
+| `ink-3` | `#8A9199` | Tertiary, disabled |
 | `attention` | `#D8A24A` | Single accent: human needed or human chose |
 | `fact` | `#74B08C` | FACT tag, healthy, connected |
 | `policy` | `#8FA3B8` | POLICY tag (slate, not violet) |
-| `safety` | `#CE5F51` | SAFETY tag, shield, no-fly, low battery |
+| `safety` | `#DB7163` | SAFETY tag, shield, no-fly, low battery |
 
 ### 3.2 Map and agent palette
 
@@ -103,8 +103,8 @@ Agent colours (differentiated primarily by symbol shape and two-character label)
 ### 3.3 Light theme (projector)
 
 Same token names. Ground `#F3F1EC`, surface `#FFFFFF`, ink `#15181B`,
-attention darkened to `#8A5F10`. Every token checked to 7:1 contrast for body
-text and 4.5:1 for all other text. Toggled by a text link in the header.
+attention darkened to `#8A5F10`. Tertiary text is `#5F666E` here and `#8A9199` in
+the dark theme, so it stays readable. Agent names use darker versions of the map colours. Toggled by a text link in the header.
 Choice held in memory only (no storage APIs).
 
 ### 3.4 Banned colours
@@ -149,13 +149,14 @@ Single fixed-viewport application with no page scroll. Built for a projector.
 
 Left: wordmark `SAMANVAY` in Plex Sans 600 (plus `समन्वय` in `ink-3` if the
 Devanagari font renders). Right: scenario id, seed, simulation clock, speed,
-play, pause, baseline selector, judge mode, report, theme. All controls are
-text buttons with 1 px outlines. No icon buttons.
+Brief, Operate and Review, play, pause, end mission, theme. All controls are
+text or text buttons with 1 px outlines. No icon buttons. A baseline selector and a
+guided demo come back only when they do something real (M3 and M5).
 
 ### 5.2 KPI line (32 px)
 
 One ruled line of inline figures: expected aid, survivors aided, P1 at risk,
-time to infeasibility, escalations per hour, agents lost. Label in `ink-3` at
+time to infeasibility, escalations, agents out of action. Label in `ink-3` at
 12 px, value in Plex Mono at 20 px. Separated by 1 px vertical rules.
 Not a row of tiles.
 
@@ -163,32 +164,32 @@ Not a row of tiles.
 
 Asymmetric two-zone split. Map (C1) takes about 62% width and full remaining
 height. Right zone: vertical stack with 1 px rule separators and deliberately
-unequal heights — agent table, Foresight (tallest), decision log (scrolls),
+unequal heights: agent table, Foresight (tallest), decision log (scrolls),
 comms queue (thin). At 1366 x 768 the proportions hold and nothing overlaps.
 
-### 5.4 Command line (36 px, bottom edge)
+### 5.4 Mission objective
 
-One text input prefixed by `>` in Plex Mono. Confirmed MissionSpec shown as an
-ordered phase list that opens above it on submit. This is the only input
-affordance besides injection controls.
+Entered on the Brief stage in one text field. The system answers with an ordered
+phase list and names anything it did not understand. The clock starts only after
+the operator confirms.
 
 ### 5.5 Event injection
 
-A single ruled row of text buttons above the command line: Aftershock,
-Comms loss, Weather change, Battery fault, Agent failure, Detection. Each
+A single ruled row of text buttons along the bottom edge, with the agent they
+apply to, the closed-zone tool and the policy presets. Each
 shows its `origin` tag semantics (injected) in the log afterward.
 
 ### 5.6 Escalation dialog (C5)
 
-Square-cornered panel over the right zone and part of the map. Rest of console
-dimmed flat but visible. Contents: Pareto plot, one row per option (not a card)
+Square-cornered panel over the right zone. The map stays visible and shows the
+routes of the marked plan. Contents: Pareto plot, one row per option (not a card)
 stating what it trades, countdown to default, default marked, two actions.
 Keyboard: arrow keys move between options, Enter selects.
 
 ### 5.7 After-action report (C7)
 
-Full-viewport view reached from the header Report control with a Back control.
-A view, not a tab. No persistent navigation anywhere.
+The Review stage, open once a mission has ended. It is the only place where the
+true survivor positions are shown.
 
 ### 5.8 Agent roster (C2)
 
@@ -207,7 +208,10 @@ are not centred by their nature. Left-align labels, right-align numbers.
 
 ## 6. Map (C1)
 
-One `<canvas>`, survey-plate visual language.
+Two renderers with the same symbols and colours: a flat plate on one `<canvas>`, and a
+3D view on the offline map of Mumbai. The flat plate is used when WebGL 2 is missing.
+In a real zone the 3D view draws the mapped buildings, and lowers and recolours the
+parts known to have fallen.
 
 ### 6.1 Terrain
 
@@ -256,7 +260,7 @@ a tail, no rounded callout.
 
 ## 7. Charts
 
-Foresight fan chart (C3), Pareto plot (C5), comms VoI bars (C6), evidence
+Foresight distributions (C3), Pareto plot (C5), comms VoI bars (C6), evidence
 charts (C7). All follow the dataviz discipline:
 
 - Direct labels instead of legends where possible
