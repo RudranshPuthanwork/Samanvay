@@ -26,3 +26,4 @@ python paper/build.py
 - Dharavi and Colaba have large unmapped areas. Some Colaba seeds have a single survivor.
 - Escalations can come close together in some seeds (Vile Parle West seed 7).
 - If the base fails, planning stops.
+- `npm audit` still names Vite, Vitest and packages they pull in. They are used to build and test, not shipped: `npm audit --omit=dev` finds nothing. The fixes need new major versions of both.
