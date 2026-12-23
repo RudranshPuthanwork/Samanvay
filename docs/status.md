@@ -20,7 +20,7 @@ Updated 23 December 2026, on branch `feat/m0-honest-mission`.
 
 - Windows: all Python and console tests, `doctor`, a full mission with replay, and both builds on the owner's laptop. A full mission in Bandra (seed 7) ends in the same decision hash there and on Linux
 - Evaluation finished: 4,350 missions, no errors, 8 of 11 judged targets met. Missed: agents lost, questions worth asking, seconds in dense smoke (143 of 144 s are drones that had already failed)
-- Frame rate on that laptop (Intel Iris Xe, 1920 × 1080, all layers, 5×): 59.9 a second on average and 59 at worst over 20 s, with the camera at rest. The screen runs at 60
+- Frame rate on that laptop, before the redesign of 24 December (Intel Iris Xe, 1920 × 1080, all layers, 5×): 59.9 a second on average and 59 at worst over 20 s, with the camera at rest. The screen runs at 60. The new map draws more and has not been measured on a real graphics card
 
 ## Built and untested
 
