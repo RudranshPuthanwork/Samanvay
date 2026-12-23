@@ -20,8 +20,8 @@ from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from samanvay.core.constants import MISSION_DURATION_S
 from samanvay.core.zones import DEFAULT_ZONE
+from samanvay.run.report import debrief
 from samanvay.run.runlog import verify
 from samanvay.server.session import Client, Session
 
@@ -62,40 +62,8 @@ def ranged(path: Path, header: str | None, media_type: str) -> Response:
 
 def _debrief(session: Session) -> dict[str, Any]:
     """The debrief, from the finished mission and the log on disk."""
-    mission = session.mission
-    log: dict[str, Any] = {"saved": False, "checks": [], "ok": False, "file": None}
-    if session.log_path is not None:
-        result = verify(session.log_path)
-        log = {
-            "saved": True,
-            "file": session.log_path.name,
-            "ok": result.ok,
-            "checks": [{"name": n, "ok": ok, "detail": d} for n, ok, d in result.checks],
-        }
-    return {
-        "scenario_id": mission.sim.scenario_id,
-        "objective": mission.objective,
-        "duration_s": mission.belief.t,
-        "planned_s": MISSION_DURATION_S,
-        "aid_achieved": round(mission.intake.aid_achieved, 2),
-        "duplicate_tasks": mission.intake.duplicates,
-        "escalations": mission.escalations.count,
-        "agents": [{"id": a.id, "status": a.status, "battery": a.battery} for a in mission.belief.agents.values()],
-        "survivors": [
-            {
-                "id": s.id,
-                "cell": s.cell,
-                "urgency": s.urgency,
-                "detected_t": s.t_detected,
-                "aided_t": s.t_aided,
-                "aided_by": s.aided_by,
-            }
-            for s in mission.outcomes
-        ],
-        "events": [e.model_dump(mode="json") for e in mission.events],
-        "decisions": [r.model_dump(mode="json") for r in mission.log.records],
-        "log": log,
-    }
+    path = session.log_path
+    return debrief(session.mission, session.engine.rival, None if path is None else (path.name, verify(path)))
 
 
 def create_app(

@@ -18,12 +18,15 @@ from samanvay.core.models import (
     KPIData,
     MissionState,
     PriorityClass,
+    RivalPayload,
     SnapshotPayload,
     TickPayload,
 )
 from samanvay.core.plume import forecast_plume
 from samanvay.core.registry import STANDARD_AGENT_TYPES, sensor_for
+from samanvay.core.setup import FAMILIES
 from samanvay.core.zones import ZONES
+from samanvay.run.baselines import PLANNERS
 from samanvay.run.intake import FINISHED
 from samanvay.run.mission import Mission, StepResult
 
@@ -95,7 +98,12 @@ def _grid(values: np.ndarray[Any, Any], places: int = 2) -> list[list[float]]:
 def _smoke(mission: Mission) -> dict[str, Any]:
     belief = mission.belief
     ahead = forecast_plume(
-        belief.known_plume, belief.plume_source, belief.wind_deg, belief.wind_mps, SHIELD_LOOKAHEAD_S
+        belief.known_plume,
+        belief.plume_source,
+        belief.wind_deg,
+        belief.wind_mps,
+        SHIELD_LOOKAHEAD_S,
+        belief.plume_strength,
     )
     return {"plume": _grid(belief.known_plume), "plume_forecast": _grid(ahead[-1])}
 
@@ -136,6 +144,8 @@ def _roster(mission: Mission) -> list[AgentTypeInfo]:
             AgentTypeInfo(
                 agent_id=aid,
                 type=agent.type,
+                name=spec.name,
+                symbol=spec.symbol,
                 speed_mps=spec.speed_mps,
                 endurance_min=round(1.0 / spec.drain_per_s(spec.speed_mps, spec.payload_capacity) / 60.0, 0),
                 sensor=seen,
@@ -146,7 +156,7 @@ def _roster(mission: Mission) -> list[AgentTypeInfo]:
     return rows
 
 
-def snapshot(mission: Mission, paused: bool, speed: float) -> SnapshotPayload:
+def snapshot(mission: Mission, paused: bool, speed: float, rival: str | None = None) -> SnapshotPayload:
     """Everything a console needs when it connects."""
     return SnapshotPayload(
         **_world(mission),
@@ -155,6 +165,13 @@ def snapshot(mission: Mission, paused: bool, speed: float) -> SnapshotPayload:
         belief_heatmap=_grid(mission.belief.search_prior, 3),
         scenario_id=mission.sim.scenario_id,
         family=mission.family,
+        family_name=FAMILIES[mission.family].name,
+        setup={} if mission.setup.standard else mission.setup.model_dump(mode="json", exclude_defaults=True),
+        centre=mission.setup.centre or FAMILIES[mission.family].centre,
+        fire=mission.belief.plume_source,
+        planner=mission.planner,
+        planner_name=PLANNERS[mission.planner],
+        rival=rival,
         seed=mission.seed,
         zone=mission.zone,
         zone_name=ZONES[mission.zone].name,
@@ -170,13 +187,28 @@ def snapshot(mission: Mission, paused: bool, speed: float) -> SnapshotPayload:
 class TickView:
     """Builds tick messages, sending each grid only when it has changed."""
 
-    def __init__(self, mission: Mission) -> None:
+    def __init__(self, mission: Mission, fresh: bool = False) -> None:
         self._mission = mission
+        self._everything = fresh  # The next message carries every grid
         self._terrain_version = mission.belief.terrain_version
 
     def tick(self, result: StepResult) -> TickPayload:
+        """Everything that can change in a second."""
+        return TickPayload(**self._frame(), events_this_tick=result.events)
+
+    def rival(self) -> RivalPayload:
+        """The same view of a rival's world, for the comparison."""
+        planner = self._mission.planner
+        ended = self._mission.phase == "ended"
+        return RivalPayload(**self._frame(), planner=planner, planner_name=PLANNERS[planner], ended=ended)
+
+    def _frame(self) -> dict[str, Any]:
         mission, belief = self._mission, self._mission.belief
         grids: dict[str, Any] = {}
+        if self._everything:
+            self._everything = False
+            heat = {"belief_heatmap": _grid(belief.search_prior, 3)}
+            return _world(mission) | _smoke(mission) | _terrain(mission) | heat
         if belief.t % PLUME_UPDATE_S == 0:
             grids |= _smoke(mission)
         if belief.t % HEATMAP_EVERY_S == 0:
@@ -184,7 +216,7 @@ class TickView:
         if belief.terrain_version != self._terrain_version:
             self._terrain_version = belief.terrain_version
             grids |= _terrain(mission)
-        return TickPayload(**_world(mission), **grids, events_this_tick=result.events)
+        return _world(mission) | grids
 
     def comms(self, result: StepResult) -> CommsPayload:
         queue, t = self._mission.queue, self._mission.belief.t
