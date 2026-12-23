@@ -311,6 +311,7 @@ for (const file of allFilesToScan) {
         "IBM Plex Sans",
         "IBM Plex Mono",
         "IBM Plex Sans Devanagari",
+        "IBM Plex Serif",
         "monospace",
         "sans-serif",
         "inherit",

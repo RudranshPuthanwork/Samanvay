@@ -37,7 +37,7 @@ export function EscalationDialog({ escalation, t, onChoose, onPreview }: Escalat
       role="dialog"
       aria-modal="false"
       aria-labelledby="question-title"
-      className="dialog absolute bottom-0 right-0 top-0 z-30 flex w-[34%] min-w-[480px] flex-col overflow-y-auto border-l border-rule-strong bg-surface p-5"
+      className="dialog absolute bottom-0 right-0 top-0 z-30 flex w-[34%] min-w-[440px] flex-col overflow-y-auto border-l border-rule-strong bg-surface p-5"
     >
       <div className="flex items-start justify-between gap-4">
         <div>

@@ -79,3 +79,7 @@ public/runtime/
 # Signing keys
 keys/
 .import_linter_cache/
+
+# Browser tests
+test-results/
+playwright-report/

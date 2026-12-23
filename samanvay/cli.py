@@ -122,6 +122,14 @@ def cmd_record(args: argparse.Namespace) -> None:
     print(f"{args.out}: {size / 1e6:.2f} MB")
 
 
+def cmd_article(args: argparse.Namespace) -> None:
+    """Write the first state of every case study figure."""
+    from samanvay.run.article import openings
+
+    args.out.write_text(json.dumps(openings(), allow_nan=False) + "\n", encoding="utf-8", newline="\n")
+    print(f"{args.out}: {args.out.stat().st_size / 1e3:.0f} kB")
+
+
 def cmd_evaluate(args: argparse.Namespace) -> None:
     """Run an experiment of docs/preregistration.md. Finished missions are never run again."""
     from samanvay.eval import experiments
@@ -282,6 +290,11 @@ def build_parser() -> argparse.ArgumentParser:
     recorder.add_argument("--duration", type=int, default=1800, help="seconds")
     recorder.add_argument("--out", type=Path, required=True, help="file ending in .jsonl.gz")
     recorder.set_defaults(func=cmd_record)
+
+    article = commands.add_parser("article", help="compute the opening figures of the case study")
+    article.add_argument("--out", type=Path, default=Path("public/article.json"))
+    article.set_defaults(func=cmd_article)
+
     commands.add_parser("doctor", help="check this machine").set_defaults(func=cmd_doctor)
 
     scenario = commands.add_parser("scenario", help="print a scenario, ground truth included")

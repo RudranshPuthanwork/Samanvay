@@ -92,7 +92,7 @@ function Player({ transport }: { transport: Transport }) {
           onAgent={nothing}
         />
       </div>
-      <div className="flex items-center gap-3 border-y border-rule bg-surface px-3 py-1.5 text-xs text-ink-2">
+      <div className="flex items-center gap-2 whitespace-nowrap border-y border-rule bg-surface px-3 py-1.5 text-xs text-ink-2">
         {mission.phase === "ended" ? (
           <span>Ended</span>
         ) : (

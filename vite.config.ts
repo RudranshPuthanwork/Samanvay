@@ -17,5 +17,9 @@ export default defineConfig({
     },
   },
   preview: { host: "127.0.0.1", port: 4173, strictPort: true },
-  build: { outDir: "dist", assetsInlineLimit: 0 },
+  build: {
+    outDir: "dist",
+    assetsInlineLimit: 0,
+    rollupOptions: { input: { console: "index.html", article: "case-study/index.html" } },
+  },
 });

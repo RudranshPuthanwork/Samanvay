@@ -188,7 +188,7 @@ function Debrief({ transport }: { transport: Transport }) {
         <h3 className="mb-2 text-base font-medium">
           Decisions <span className="figure text-ink-3">{report.decisions.length}</span>
         </h3>
-        <ol className="min-h-0 flex-1 overflow-y-auto border-t border-rule pr-6">
+        <ol tabIndex={0} aria-label="Decisions" className="min-h-0 flex-1 overflow-y-auto border-t border-rule pr-6">
           {report.decisions.map((d) => (
             <li key={d.id} className="grid grid-cols-[48px_1fr] gap-2 border-b border-rule py-2 text-sm">
               <span className="figure text-ink-3">{clock(d.t)}</span>
