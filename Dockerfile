@@ -1,48 +1,27 @@
-# =============================================================================
-# Stage 1: Build Frontend Assets
-# =============================================================================
-FROM node:20-slim AS frontend-builder
+# Console build
+FROM node:20-slim AS console
 WORKDIR /app
-
 COPY package.json package-lock.json ./
 RUN npm ci
-
 COPY tsconfig.json vite.config.ts postcss.config.js tailwind.config.js index.html ./
-COPY scripts/ ./scripts/
-COPY public/ ./public/
-COPY src/ ./src/
-
-# Compile frontend bundle and sync MapLibre worker distribution assets
+COPY scripts/ scripts/
+COPY public/ public/
+COPY src/ src/
 RUN npm run build
-RUN node scripts/copy-maplibre.cjs
 
-# =============================================================================
-# Stage 2: Production Python Server
-# =============================================================================
-FROM python:3.11-slim AS runner
+# Server
+FROM python:3.11-slim
 WORKDIR /app
-
-ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1
-
-# Install runtime dependencies for geospatial packages
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libgomp1 \
-    && rm -rf /var/lib/apt/lists/*
-
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 COPY requirements.lock ./
 RUN pip install --no-cache-dir -r requirements.lock
-
-# Copy server code, pre-cached offline data, and compiled frontend
-COPY samanvay/ ./samanvay/
-COPY public/ ./public/
-COPY registry.jsonl ./
-COPY --from=frontend-builder /app/dist/ ./dist/
-
+COPY samanvay/ samanvay/
+COPY public/ public/
+COPY --from=console /app/dist/ dist/
+RUN useradd --create-home operator && mkdir runs keys && chown operator runs keys
+USER operator
 EXPOSE 8000
-
-# Health check
-HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/zones')" || exit 1
-
-CMD ["python", "-m", "uvicorn", "samanvay.server.app:app", "--host", "0.0.0.0", "--port", "8000"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
+# Inside the container the server must listen on every address; compose.yaml publishes it on loopback only.
+CMD ["python", "-m", "samanvay", "serve", "--host", "0.0.0.0"]

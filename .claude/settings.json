@@ -7,24 +7,29 @@
       "Bash(npx tsc *)",
       "Bash(pytest *)",
       "Bash(python -m pytest *)",
-      "Bash(python -m samanvay.cli *)",
+      "Bash(python -m samanvay *)",
       "Bash(ruff *)",
       "Bash(mypy *)",
       "Bash(git status)",
       "Bash(git diff *)",
       "Bash(git log *)",
       "Bash(git add *)",
-      "Bash(git commit *)"
+      "Bash(git commit *)",
+      "Bash(lint-imports)",
+      "Bash(npm test)",
+      "Bash(npx eslint *)",
+      "Bash(npx prettier *)",
+      "Bash(npx vitest *)"
     ],
     "ask": [
-      "Bash(git push *)",
       "Bash(vercel *)",
       "Bash(npx vercel *)",
       "Bash(pip install *)"
     ],
     "deny": [
+      "Bash(git push)",
+      "Bash(git push *)",
       "Bash(rm -rf *)",
-      "Bash(git push --force *)",
       "Bash(git reset --hard *)"
     ]
   },
