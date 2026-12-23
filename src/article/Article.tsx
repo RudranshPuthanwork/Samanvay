@@ -85,7 +85,7 @@ function Results() {
         <a href="/evidence.csv" download>
           the missions are there as a file
         </a>
-        .
+        . The method and the statistics are in <a href="/samanvay-report.pdf">the technical report</a>.
       </p>
     </>
   );
