@@ -1,6 +1,7 @@
 """The command line."""
 
 from pathlib import Path
+from unittest import mock
 
 import pytest
 
@@ -19,14 +20,17 @@ def test_run_verify_and_replay(
     assert "Survivors:" in capsys.readouterr().out
 
 
-def test_there_is_no_evaluation_to_run_yet(capsys: pytest.CaptureFixture[str]) -> None:
-    with pytest.raises(SystemExit) as stop:
-        cli.main(["evaluate"])
+def test_held_out_seeds_need_the_frozen_code(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    with (
+        mock.patch("samanvay.eval.registry._git", return_value=""),
+        pytest.raises(SystemExit) as stop,
+    ):
+        cli.main(["evaluate", "main", "--n", "1", "--registry", str(tmp_path / "r.jsonl")])
     assert stop.value.code == 1
-    assert "No valid evaluation yet" in capsys.readouterr().err
+    assert "eval-freeze" in capsys.readouterr().err
 
 
-def test_an_unbuilt_family_is_refused_without_a_traceback() -> None:
+def test_an_unknown_family_is_refused_without_a_traceback() -> None:
     with pytest.raises(SystemExit) as stop:
-        cli.main(["run", "--family", "F2"])
+        cli.main(["run", "--family", "F9"])
     assert stop.value.code not in (0, None)

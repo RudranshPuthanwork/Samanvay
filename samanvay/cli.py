@@ -6,6 +6,7 @@ import socket
 import sys
 import tempfile
 import time
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from importlib import metadata
 from pathlib import Path
@@ -21,10 +22,11 @@ from samanvay.core.crypto import (
     public_hex,
     save_private_key,
 )
+from samanvay.core.setup import FAMILIES
 from samanvay.core.zones import DEFAULT_ZONE, ZONES
 from samanvay.run.mission import Mission
 from samanvay.run.runlog import RunLogError, replay, verify, write_log
-from samanvay.sim.scenario_generator import BUILT_FAMILIES, generate_scenario
+from samanvay.sim.scenario_generator import generate_scenario
 
 ROOT = Path(__file__).resolve().parents[1]
 KEY_PATH = ROOT / "keys" / "samanvay.pem"
@@ -109,12 +111,24 @@ def cmd_verify_log(args: argparse.Namespace) -> None:
         raise SystemExit(1)
 
 
-def cmd_evaluate(_: argparse.Namespace) -> None:
-    """Say plainly that there is no evaluation yet."""
-    _fail(
-        "No valid evaluation yet. The earlier numbers compared the system with stand-ins that shared "
-        "its bugs, so they were removed. The baselines and the paired protocol are Milestone 5."
-    )
+def cmd_evaluate(args: argparse.Namespace) -> None:
+    """Run an experiment of docs/preregistration.md. Finished missions are never run again."""
+    from samanvay.eval import experiments
+    from samanvay.eval.registry import FreezeError
+
+    makers: dict[str, Callable[..., Iterator[experiments.Job]]] = {
+        "main": experiments.main_jobs,
+        "stress": experiments.stress_jobs,
+        "random": experiments.random_jobs,
+        "crawler": experiments.crawler_jobs,
+    }
+    maker = makers[args.experiment]
+    jobs = list(maker() if args.n is None else maker(args.n))
+    try:
+        ran = experiments.run(jobs, args.registry, args.workers)
+    except FreezeError as error:
+        _fail(str(error))
+    print(f"{ran} missions run, {len(jobs)} in this experiment. Results: {args.registry}")
 
 
 def _check_imports() -> str:
@@ -202,7 +216,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
 
     def scenario_options(command: argparse.ArgumentParser) -> None:
-        command.add_argument("--family", default="F1", choices=BUILT_FAMILIES)
+        command.add_argument("--family", default="F1", choices=tuple(FAMILIES))
         command.add_argument("--seed", type=int, default=42)
         command.add_argument("--zone", default=DEFAULT_ZONE, choices=list(ZONES), help="where the mission runs")
 
@@ -230,7 +244,12 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("--public-key", help="expected signer, as hex or a .pub file")
     check.set_defaults(func=cmd_verify_log)
 
-    commands.add_parser("evaluate", help="evaluation status").set_defaults(func=cmd_evaluate)
+    evaluate = commands.add_parser("evaluate", help="run a preregistered experiment")
+    evaluate.add_argument("experiment", choices=("main", "stress", "random", "crawler"))
+    evaluate.add_argument("--n", type=int, help="seeds per family, or missions; default as preregistered")
+    evaluate.add_argument("--workers", type=int, default=4)
+    evaluate.add_argument("--registry", type=Path, default=ROOT / "results" / "registry.jsonl")
+    evaluate.set_defaults(func=cmd_evaluate)
     commands.add_parser("doctor", help="check this machine").set_defaults(func=cmd_doctor)
 
     scenario = commands.add_parser("scenario", help="print a scenario, ground truth included")
