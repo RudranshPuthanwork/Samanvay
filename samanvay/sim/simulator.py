@@ -65,7 +65,6 @@ class TickReport:
     events: list[PublicEvent]
     wind: tuple[float, float]
     smoke: FloatGrid | None  # Present when the smoke map was refreshed this tick
-    buffered: dict[str, int]
 
 
 @dataclass(frozen=True)
@@ -241,7 +240,6 @@ class Simulator:
             events=events,
             wind=(self._truth.wind_deg, self._truth.wind_mps),
             smoke=smoke,
-            buffered={aid: len(box) for aid, box in self._outbox.items() if box},
         )
 
     # ------------------------------------------------------------------ world

@@ -554,7 +554,6 @@ class CommsPayload(BaseModel):
     budget: int
     queue: list[CommsQueueItem]
     sent_this_tick: list[CommsQueueItem]
-    buffered_onboard: dict[str, int] = Field(default_factory=dict)  # Silent agents
 
 
 class CommsMessage(WSMessage):

@@ -61,12 +61,14 @@ class PlanBuilder:
         for aid in self.starts:
             kept, schedule = self.auctioneer.feasible_queue(aid, queues.get(aid, []), self.views(modes)[aid])
             result.queues[aid], result.schedules[aid] = kept, schedule
-        return self._plan(CURRENT, "Keep the current plan", result, modes)
+        return self._plan(CURRENT, "Every agent keeps its tasks and their order", result, modes)
 
     def repair(self, queues: dict[str, list[str]], modes: dict[str, RouteMode], held: set[str]) -> Plan:
         """Keep every commitment and place only the open tasks."""
         result = self.auctioneer.run(queues, self.open_tasks(queues, held), self.views(modes))
-        return self._plan("P-repair", "Keep the queues and add the open tasks", result, modes)
+        return self._plan(
+            "P-repair", "Agents keep their tasks. Open ones go to whoever serves them best", result, modes
+        )
 
     def resolve(
         self,
@@ -103,16 +105,20 @@ class PlanBuilder:
             return self.repair(queues, modes, held)
         if plan_id == "P-clear":
             fresh = dict.fromkeys(self.starts, "clear")
-            return self.resolve(plan_id, "Keep every drone out of the smoke", queues, fresh, held)
+            return self.resolve(
+                plan_id, "All tasks handed out again, drones kept clear of the smoke", queues, fresh, held
+            )
         if plan_id == "P-direct":
             fresh = dict.fromkeys(self.starts, "direct")
-            return self.resolve(plan_id, "Take the shortest way past the smoke", queues, fresh, held)
+            return self.resolve(
+                plan_id, "All tasks handed out again, by the shortest way past the smoke", queues, fresh, held
+            )
         fresh = dict.fromkeys(self.starts, "standard")
         if plan_id == "P-resolve":
-            return self.resolve(plan_id, "Auction every open task again", queues, fresh, held)
+            return self.resolve(plan_id, "All tasks handed out again from scratch", queues, fresh, held)
         if plan_id == "P-shed":
             spare = {t.id for t in self.open_tasks({}, held) if t.priority_class == PriorityClass.P3}
-            return self.resolve(plan_id, "Drop the search and serve only rescues", queues, fresh, held, spare)
+            return self.resolve(plan_id, "Search dropped, only rescues served", queues, fresh, held, spare)
         return self.current(queues, modes)
 
     def candidates(self, queues: dict[str, list[str]], modes: dict[str, RouteMode], held: set[str]) -> list[Plan]:

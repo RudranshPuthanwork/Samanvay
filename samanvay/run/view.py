@@ -189,5 +189,4 @@ class TickView:
             budget=queue.budget,
             queue=queue.view(waiting[:20], t),
             sent_this_tick=queue.view(result.sent, t),
-            buffered_onboard=result.report.buffered if result.report else {},
         )

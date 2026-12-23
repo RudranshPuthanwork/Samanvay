@@ -90,7 +90,7 @@ def _switch_timeout(f: Facts) -> str:
 
 def _escalate(f: Facts) -> str:
     return (
-        f"Two plans trade differently. {_sentence(f['plan_a'])}: {_outcome(f, 'a')}. "
+        f"The plans trade differently. {_sentence(f['plan_a'])}: {_outcome(f, 'a')}. "
         f"{_sentence(f['plan_b'])}: {_outcome(f, 'b')}. "
         "This is a judgement about acceptable risk, so it is yours."
     )

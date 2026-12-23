@@ -776,7 +776,8 @@ class Mission:
             options=forecast.front,
             cells=[target] if target else [],
         )
-        titles = {p.id: p.summary for p in plans}
+        names = {p.id: plan_name(p.id).removeprefix("the ") for p in plans}
+        titles = {pid: name[:1].upper() + name[1:] for pid, name in names.items()}
         self.escalations.open(self.belief.t, forecast, record.explanation, titles, self.policy.p1_fail_floor, target)
         self._asked = (forecast, rescues)
         self._result.escalation_changed = True

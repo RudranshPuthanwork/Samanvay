@@ -102,7 +102,8 @@ def classify(cmp: Comparison, policy: PolicyConfig) -> Verdict:
     # A real trade: each plan is credibly better than the other on a different outcome.
     trades = {i for i in front for j in front if i != j and diff[i, j].better() and diff[j, i].better()}
     if trades:
-        choices = sorted(trades)
+        # The whole front is offered, so a middle way between two extremes is never hidden.
+        choices = front
         allowed = [i for i in choices if policy.max_p_agent_loss is None or loss[i] <= policy.max_p_agent_loss]
         rate = policy.exchange_rate_agent_loss_vs_esa
         if rate is not None and not at_risk:
