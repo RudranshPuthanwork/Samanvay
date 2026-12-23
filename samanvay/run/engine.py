@@ -31,6 +31,7 @@ from samanvay.core.models import (
     OperatorCommand,
     PolicySet,
     RivalMessage,
+    ScriptedInput,
     SetNoFlyPolygon,
     SimControl,
     SnapshotMessage,
@@ -41,6 +42,7 @@ from samanvay.core.models import (
 from samanvay.core.setup import MissionSetup
 from samanvay.run.baselines import PLANNERS, make_mission
 from samanvay.run.mission import Mission, RequestError, StepResult
+from samanvay.run.runlog import apply_input
 from samanvay.run.view import TickView, mission_state, snapshot
 
 Finished = Callable[[Mission], str | None]
@@ -60,21 +62,31 @@ class Engine:
         zone: str,
         setup: MissionSetup | None = None,
         rival: str | None = None,
+        inputs: list[ScriptedInput] | None = None,
         finished: Finished = lambda _: None,
         n_rollouts: int | None = None,
     ) -> None:
         self._finished = finished
         self._n_rollouts = n_rollouts
-        self.load(family, seed, zone, setup, rival)
+        self.load(family, seed, zone, setup, rival, inputs)
 
     def load(
-        self, family: str, seed: int, zone: str, setup: MissionSetup | None = None, rival: str | None = None
+        self,
+        family: str,
+        seed: int,
+        zone: str,
+        setup: MissionSetup | None = None,
+        rival: str | None = None,
+        inputs: list[ScriptedInput] | None = None,
     ) -> None:
-        """Start over with another scenario."""
+        """Start over with another scenario. ``inputs`` are carried out at their times."""
         if rival is not None and rival not in PLANNERS:
             raise RequestError(f"There is no planner called {rival}.")
-        self.mission = Mission(family, seed, zone, setup)
-        self.rival = None if rival is None else make_mission(rival, family, seed, zone, setup)
+        try:
+            against = None if rival is None else make_mission(rival, family, seed, zone, setup)
+        except ImportError as error:
+            raise RequestError(f"{PLANNERS[rival or '']} needs OR-Tools, which is not installed here.") from error
+        self.mission, self.rival = Mission(family, seed, zone, setup), against
         for mission in self._missions():
             if self._n_rollouts is not None:
                 mission.n_rollouts = self._n_rollouts
@@ -82,9 +94,22 @@ class Engine:
         self.rival_view = None if self.rival is None else TickView(self.rival)
         self.paused = False
         self.speed = 1.0
+        self.script = sorted((i.model_dump(mode="json") for i in inputs or []), key=lambda i: float(i["t"]))
+        self._play_script()
 
     def _missions(self) -> list[Mission]:
         return [m for m in (self.mission, self.rival) if m is not None]
+
+    def _play_script(self) -> None:
+        """Carry out the inputs that are due, before the next second starts."""
+        while self.script and self.script[0]["t"] <= self.mission.belief.t:
+            entry = self.script.pop(0)
+            both = entry["input"] in ("submit", "confirm", "inject", "no_fly")
+            for mission in self._missions() if both else [self.mission]:
+                try:
+                    apply_input(mission, entry)
+                except RequestError:
+                    continue  # It was refused in the original run too.
 
     @property
     def running(self) -> bool:
@@ -131,6 +156,9 @@ class Engine:
         """One simulated second of every mission."""
         if self.mission.phase != "running":
             return []
+        self._play_script()
+        if self.mission.phase != "running":  # The script ended it
+            return self._finish()
         result = self.mission.step()
         if self.rival is not None and self.rival.phase == "running":
             self.rival.step()
@@ -161,6 +189,8 @@ class Engine:
         except RequestError as error:
             return [ErrorMessage(payload=ErrorPayload(message=str(error), request=message.type))], []
         out += self._news(self.mission.take_result(), tick=False)
+        if not isinstance(message, (MissionSubmit, MissionConfirm, PolicySet, SimControl, MissionEnd)):
+            out.append(self.state())  # The list of inputs has grown
         if self.paused and isinstance(message, (InjectEvent, OperatorCommand, SetNoFlyPolygon)):
             out += self.step()  # Show the effect even while paused
         return [], out
@@ -220,7 +250,9 @@ class Engine:
         elif message.action == "speed":
             self.speed = message.speed
         else:
-            self.load(message.family, message.seed, message.zone, parse_setup(message.setup), message.rival)
+            self.load(
+                message.family, message.seed, message.zone, parse_setup(message.setup), message.rival, message.inputs
+            )
             return True
         return False
 

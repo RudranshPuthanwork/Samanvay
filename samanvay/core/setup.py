@@ -4,13 +4,14 @@ A ``MissionSetup`` is plain data. It is written to the run log, so a mission bui
 Scenario Lab replays exactly like any other.
 """
 
+import math
 from collections import Counter
 from dataclasses import dataclass
 from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from samanvay.core.constants import BASE_COORDINATES, GRID_HEIGHT, GRID_WIDTH
+from samanvay.core.constants import BASE_COORDINATES, GRID_HEIGHT, GRID_WIDTH, MAX_SURVIVORS
 from samanvay.core.registry import STANDARD_AGENT_TYPES, AgentTypeDeclaration, is_air, register
 
 FamilyId = Literal["F1", "F2", "F3", "F4"]
@@ -58,6 +59,14 @@ class Stress(BaseModel):
     dropouts: float = Field(default=1.0, ge=0.0, le=5.0)
 
 
+class PlacedSurvivor(BaseModel):
+    """A survivor put on the map by hand. Ground truth: the planner never sees it."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    cell: tuple[int, int]
+    urgency: Literal["critical", "serious", "stable"]
+
+
 class MissionSetup(BaseModel):
     """Changes to a family's standard scenario. Everything left out keeps its standard value."""
 
@@ -68,6 +77,9 @@ class MissionSetup(BaseModel):
     fire: tuple[int, int] | None = None
     fleet: list[str] | None = Field(default=None, min_length=1, max_length=MAX_FLEET)
     declared: list[AgentTypeDeclaration] = Field(default_factory=list, max_length=4)
+    rubble: list[tuple[int, int]] = Field(default_factory=list, max_length=400)
+    water: list[tuple[int, int]] = Field(default_factory=list, max_length=400)
+    survivors: list[PlacedSurvivor] | None = Field(default=None, min_length=1, max_length=MAX_SURVIVORS)
     stress: Stress = Stress()
 
     @model_validator(mode="after")
@@ -79,6 +91,11 @@ class MissionSetup(BaseModel):
                 raise ValueError(f"The {label} must be on the map.")
             if max(abs(cell[0] - BASE_COORDINATES[0]), abs(cell[1] - BASE_COORDINATES[1])) < 10:
                 raise ValueError(f"The {label} is too close to the base. Keep it at least 100 m away.")
+        placed = [*self.rubble, *self.water, *(s.cell for s in self.survivors or [])]
+        if any(not (0 <= x < GRID_WIDTH and 0 <= y < GRID_HEIGHT) for x, y in placed):
+            raise ValueError("Everything placed by hand must be on the map.")
+        if any(math.dist(cell, BASE_COORDINATES) < 4 for cell in [*self.rubble, *self.water]):
+            raise ValueError("Keep rubble and water at least 40 m away from the base.")
         for declaration in self.declared:
             problems = declaration.problems()
             if problems:

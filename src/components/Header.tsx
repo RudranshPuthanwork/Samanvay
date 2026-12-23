@@ -1,7 +1,13 @@
 import type { MissionState, Scenario } from "../types";
 import { clock } from "../lib/format";
 
-export type Stage = "brief" | "operate" | "review";
+export type Stage = "brief" | "operate" | "compare" | "review";
+const STAGES: { id: Stage; name: string }[] = [
+  { id: "brief", name: "Brief" },
+  { id: "operate", name: "Operate" },
+  { id: "compare", name: "Compare" },
+  { id: "review", name: "Review" },
+];
 export const SPEEDS = [1, 2, 5, 10, 20];
 
 interface HeaderProps {
@@ -9,6 +15,7 @@ interface HeaderProps {
   mission: MissionState | null;
   t: number;
   connected: boolean;
+  source: string;
   stage: Stage;
   light: boolean;
   onStage: (stage: Stage) => void;
@@ -16,6 +23,8 @@ interface HeaderProps {
   onSpeed: (speed: number) => void;
   onEnd: () => void;
   onTheme: () => void;
+  onShare: () => void;
+  onKeys: () => void;
 }
 
 export function Header({
@@ -23,6 +32,7 @@ export function Header({
   mission,
   t,
   connected,
+  source,
   stage,
   light,
   onStage,
@@ -30,10 +40,14 @@ export function Header({
   onSpeed,
   onEnd,
   onTheme,
+  onShare,
+  onKeys,
 }: HeaderProps) {
   const phase = mission?.phase ?? "awaiting";
   const active = phase === "running" || phase === "paused";
-  const open: Record<Stage, boolean> = { brief: true, operate: active || phase === "ended", review: phase === "ended" };
+  const started = active || phase === "ended";
+  const open: Record<Stage, boolean> = { brief: true, operate: started, compare: started, review: true };
+  const shown = STAGES.filter(({ id }) => id !== "compare" || scenario?.rival);
   return (
     <header className="flex h-10 shrink-0 items-center gap-6 border-b border-rule bg-surface px-3">
       <h1 className="flex items-baseline gap-2 text-base font-semibold">
@@ -43,21 +57,21 @@ export function Header({
         </span>
       </h1>
       <nav aria-label="Stage" className="flex gap-1">
-        {(["brief", "operate", "review"] as const).map((name) => (
+        {shown.map(({ id, name }) => (
           <button
-            key={name}
+            key={id}
             type="button"
-            disabled={!open[name]}
-            aria-current={stage === name ? "page" : undefined}
-            onClick={() => onStage(name)}
-            className={`text-button ${stage === name ? "is-on" : ""}`}
+            disabled={!open[id]}
+            aria-current={stage === id ? "page" : undefined}
+            onClick={() => onStage(id)}
+            className={`text-button ${stage === id ? "is-on" : ""}`}
           >
-            {name.charAt(0).toUpperCase() + name.slice(1)}
+            {name}
           </button>
         ))}
       </nav>
       <div className="ml-auto flex items-center gap-4 text-xs text-ink-2">
-        {!connected && <span className="text-safety">Server not reachable. Reconnecting.</span>}
+        {source && <span className={connected ? "text-ink-3" : "text-safety"}>{source}</span>}
         <span>
           Scenario <span className="figure">{scenario?.scenario_id ?? "none"}</span>
         </span>
@@ -92,6 +106,12 @@ export function Header({
             </button>
           </>
         )}
+        <button type="button" className="text-button" disabled={scenario === null} onClick={onShare}>
+          Copy link
+        </button>
+        <button type="button" className="text-button" aria-keyshortcuts="?" onClick={onKeys}>
+          Keys
+        </button>
         <button type="button" className="text-button" onClick={onTheme}>
           {light ? "Dark" : "Light"}
         </button>

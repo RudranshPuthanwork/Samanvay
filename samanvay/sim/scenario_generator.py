@@ -225,6 +225,10 @@ def generate_scenario(
     else:
         realized, collapsed = _shake(quake_rng, base_terrain, falls)
 
+    for (x, y), kind in [*((c, "rubble") for c in setup.rubble), *((c, "water") for c in setup.water)]:
+        if kind == "rubble" or realized[y][x] in ("road", "open"):  # Water covers ground, not buildings
+            realized[y][x] = kind
+
     weights = np.select(
         [falls, (kinds == "building") & (intensity >= DAMAGED_INTENSITY), kinds == "building"],
         [SURVIVOR_WEIGHTS["collapsed"], SURVIVOR_WEIGHTS["damaged"], SURVIVOR_WEIGHTS["intact"]],
@@ -237,6 +241,11 @@ def generate_scenario(
         cell = (int(index % GRID_WIDTH), int(index // GRID_WIDTH))
         urgency = str(survivor_rng.choice(list(URGENCY_PRIOR), p=list(URGENCY_PRIOR.values())))
         survivors[f"V{i}"] = SurvivorTruth(id=f"V{i}", cell=cell, urgency=urgency)
+    if setup.survivors is not None:
+        survivors = {
+            f"V{i}": SurvivorTruth(id=f"V{i}", cell=s.cell, urgency=s.urgency)
+            for i, s in enumerate(setup.survivors, start=1)
+        }
 
     fire = setup.fire or facts.plume_source
     wind = (

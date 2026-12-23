@@ -129,7 +129,8 @@ def verify(path: Path, trusted_key: str | None = None) -> LogCheck:
     return LogCheck(checks)
 
 
-def _apply(mission: Mission, entry: dict[str, Any]) -> None:
+def apply_input(mission: Mission, entry: dict[str, Any]) -> None:
+    """Do what the operator did."""
     cell = tuple(entry["cell"]) if entry.get("cell") else None
     match entry["input"]:
         case "submit":
@@ -174,7 +175,7 @@ def replay(path: Path) -> tuple[bool, str]:
     while True:
         while inputs and inputs[0]["t"] <= mission.belief.t:
             try:
-                _apply(mission, inputs.pop(0))
+                apply_input(mission, inputs.pop(0))
             except RequestError:
                 continue  # It was refused in the original run too.
         if mission.phase == "ended" or mission.belief.t >= end_t:

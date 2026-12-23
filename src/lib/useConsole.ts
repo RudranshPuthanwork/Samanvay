@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef } from "react";
+import { useCallback, useEffect, useReducer } from "react";
 import type {
   ClientMessage,
   Comms,
@@ -7,13 +7,21 @@ import type {
   Forecast,
   Frame,
   MissionState,
+  Rival,
   Scenario,
   ServerMessage,
   SimEvent,
 } from "../types";
+import type { Transport } from "./transport";
 
 const HISTORY_S = 300;
-const RECONNECT_MS = 1500;
+
+/** Both planners at one moment, kept for the whole mission. */
+export interface RacePoint {
+  t: number;
+  ours: { aid: number; aided: number; out: number };
+  theirs: { aid: number; aided: number; out: number };
+}
 
 export interface ConsoleState {
   connected: boolean;
@@ -27,9 +35,16 @@ export interface ConsoleState {
   escalation: Escalation | null;
   comms: Comms | null;
   notice: string | null;
+  rival: Rival | null;
+  race: RacePoint[];
+  progress: string | null;
 }
 
-type Action = ServerMessage | { type: "LINK"; up: boolean } | { type: "NOTICE"; text: string | null };
+type Action =
+  | ServerMessage
+  | { type: "LINK"; up: boolean }
+  | { type: "NOTICE"; text: string | null }
+  | { type: "PROGRESS"; text: string };
 
 export const EMPTY: ConsoleState = {
   connected: false,
@@ -43,7 +58,16 @@ export const EMPTY: ConsoleState = {
   escalation: null,
   comms: null,
   notice: null,
+  rival: null,
+  race: [],
+  progress: null,
 };
+
+const score = ({ kpis }: Frame) => ({
+  aid: kpis.aid_achieved,
+  aided: kpis.survivors_aided,
+  out: kpis.agents_lost,
+});
 
 function addNew<T extends { id: number }>(known: T[], incoming: T[]): T[] {
   const newest = known.at(-1)?.id ?? -1;
@@ -63,12 +87,21 @@ export function reduce(state: ConsoleState, action: Action): ConsoleState {
       return { ...state, connected: action.up };
     case "NOTICE":
       return { ...state, notice: action.text };
+    case "PROGRESS":
+      return { ...state, progress: action.text };
     case "SNAPSHOT": {
       const {
         mission,
         scenario_id,
         family,
+        family_name,
         seed,
+        setup,
+        centre,
+        fire,
+        planner,
+        planner_name,
+        rival,
         zone,
         zone_name,
         zone_mapped,
@@ -81,7 +114,14 @@ export function reduce(state: ConsoleState, action: Action): ConsoleState {
       const scenario = {
         scenario_id,
         family,
+        family_name,
         seed,
+        setup,
+        centre,
+        fire,
+        planner,
+        planner_name,
+        rival,
         zone,
         zone_name,
         zone_mapped,
@@ -98,6 +138,15 @@ export function reduce(state: ConsoleState, action: Action): ConsoleState {
       const frame = merge(state.frame, update);
       const history = [...state.history.filter((f) => f.t >= frame.t - HISTORY_S && f.t < frame.t), frame];
       return { ...state, frame, history, events: addNew(state.events, events_this_tick) };
+    }
+    case "RIVAL": {
+      if (!state.frame) return state;
+      const { planner, planner_name, ended, ...update } = action.payload;
+      // The first message carries every grid. Until it arrives, ours stand in.
+      const rival = { ...merge(state.rival ?? state.frame, update), planner, planner_name, ended };
+      const point = { t: rival.t, ours: score(state.frame), theirs: score(rival) };
+      const race = [...state.race.filter((p) => p.t < point.t), point];
+      return { ...state, rival, race };
     }
     case "EVENTS":
       return { ...state, events: addNew(state.events, action.payload) };
@@ -122,42 +171,23 @@ export interface ConsoleLink {
   clearNotice: () => void;
 }
 
-/** Keeps one connection to the server and everything it has said since the last snapshot. */
-export function useConsole(): ConsoleLink {
+/** Keeps everything a mission has said since the last snapshot. */
+export function useConsole(transport: Transport): ConsoleLink {
   const [state, dispatch] = useReducer(reduce, EMPTY);
-  const socket = useRef<WebSocket | null>(null);
 
   useEffect(() => {
-    let closed = false;
-    let retry: ReturnType<typeof setTimeout> | undefined;
-    const connect = () => {
-      const scheme = window.location.protocol === "https:" ? "wss" : "ws";
-      const ws = new WebSocket(`${scheme}://${window.location.host}/ws`);
-      socket.current = ws;
-      ws.onopen = () => dispatch({ type: "LINK", up: true });
-      ws.onmessage = (message: MessageEvent<string>) => dispatch(JSON.parse(message.data) as ServerMessage);
-      ws.onclose = () => {
-        if (closed) return;
-        dispatch({ type: "LINK", up: false });
-        retry = setTimeout(connect, RECONNECT_MS);
-      };
-    };
-    connect();
-    return () => {
-      closed = true;
-      clearTimeout(retry);
-      socket.current?.close();
-    };
-  }, []);
+    transport.open({
+      onMessage: dispatch,
+      onLink: (up) => dispatch({ type: "LINK", up }),
+      onProgress: (text) => dispatch({ type: "PROGRESS", text }),
+    });
+    return () => transport.close();
+  }, [transport]);
 
-  const send = useCallback((message: ClientMessage) => {
-    if (socket.current?.readyState === WebSocket.OPEN) {
-      dispatch({ type: "NOTICE", text: null });
-      socket.current.send(JSON.stringify(message));
-    } else {
-      dispatch({ type: "NOTICE", text: "Not sent. The server is not reachable." });
-    }
-  }, []);
+  const send = useCallback(
+    (message: ClientMessage) => dispatch({ type: "NOTICE", text: transport.send(message) }),
+    [transport],
+  );
   const clearNotice = useCallback(() => dispatch({ type: "NOTICE", text: null }), []);
   return { state, send, clearNotice };
 }

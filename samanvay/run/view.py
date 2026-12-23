@@ -68,11 +68,11 @@ def _world(mission: Mission) -> dict[str, Any]:
     return {
         "t": belief.t,
         "agents": belief.agents,
-        # Sweep geometry stays on the server; the console draws routes.
+        # Only what the operator can hand to somebody else. Search blocks show up as routes.
         "tasks": {
             tid: t.model_copy(update={"waypoints": [], "cells": []})
             for tid, t in belief.tasks.items()
-            if t.status not in FINISHED
+            if t.status not in FINISHED and t.type != "SEARCH"
         },
         "kpis": kpis(mission),
         "wind": {"deg": round(belief.wind_deg, 1), "mps": round(belief.wind_mps, 1)},
@@ -128,6 +128,7 @@ def mission_state(mission: Mission, paused: bool, speed: float) -> MissionState:
         policy=mission.policy,
         speed=speed,
         duration_s=MISSION_DURATION_S,
+        inputs=mission.inputs,
     )
 
 

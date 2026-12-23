@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { contours } from "d3-contour";
-import type { Cell, Grid, MapProps } from "../types";
+import type { Cell, Grid, MapProps, Pin } from "../types";
 import { agentMarks, searchPeak, routes, survivorMarks } from "../map/marks";
 import { ATTENTION, GROUND, INK, INK_3, SAFETY, SMOKE_CLOSED, SMOKE_EDGE, TERRAIN, agentColour } from "../map/palette";
 import { drawSymbol } from "../map/symbols";
 
+const NO_PINS: Pin[] = [];
 const HIT_PX = 16;
 const PITCH = 40; // Room for a symbol and its two-letter label
 
 /** The mission area as a flat plate on a 2D canvas. Needs no graphics card. */
 export function PlateMap(props: MapProps) {
-  const { frame, scenario, layers, selected, trails, preview, draft, focus, picking } = props;
+  const { frame, scenario, layers, selected, trails, preview, draft, focus, picking, pins = NO_PINS } = props;
   const box = useRef<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -148,6 +149,26 @@ export function PlateMap(props: MapProps) {
       drawSymbol(ctx, mark.symbol, x, y, r, mark.colour, GROUND);
       label(mark.label, x + r + 4, y, mark.labelColour);
     }
+    for (const pin of pins) {
+      const [x, y] = at(pin.cell);
+      if (pin.kind === "rubble" || pin.kind === "water") {
+        ctx.fillStyle = TERRAIN[pin.kind] ?? INK;
+        ctx.fillRect(x - unit / 2, y - unit / 2, Math.ceil(unit), Math.ceil(unit));
+        ctx.strokeStyle = INK_3;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x - unit / 2, y - unit / 2, unit, unit);
+        continue;
+      }
+      ctx.strokeStyle = pin.kind === "survivor" ? SAFETY : ATTENTION;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x - r, y);
+      ctx.lineTo(x + r, y);
+      ctx.moveTo(x, y - r);
+      ctx.lineTo(x, y + r);
+      ctx.stroke();
+      label(pin.label, x + r + 4, y, INK);
+    }
     if (focus) {
       const [x, y] = at(focus);
       ctx.strokeStyle = ATTENTION;
@@ -164,7 +185,7 @@ export function PlateMap(props: MapProps) {
     ctx.fillText("N", size.width - 14, 14);
     ctx.fillRect(size.width - 18.5, 22, 1, 14);
     ctx.textAlign = "left";
-  }, [frame, scenario, layers, selected, trails, preview, draft, focus, size, unit, left, top, cols, rows]);
+  }, [frame, scenario, layers, selected, trails, preview, draft, focus, pins, size, unit, left, top, cols, rows]);
 
   const cellAt = (clientX: number, clientY: number): Cell | null => {
     const rect = canvas.current?.getBoundingClientRect();

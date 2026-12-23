@@ -9,32 +9,26 @@ const PLAN_NAMES: Record<string, string> = {
   "P-shed": "Rescues only",
 };
 
-const TYPE_NAMES: Record<string, string> = {
-  scout_drone: "Scout drone",
-  cargo_drone: "Cargo drone",
-  ground_rover: "Ground rover",
-  relay_drone: "Relay drone",
-};
-
 const ORIGIN_NAMES: Record<Origin, string> = {
   scheduled: "scheduled",
   simulated: "simulated",
   operator_injected: "injected",
 };
 
-const LABELS: Record<string, string> = {
-  "scout-1": "S1",
-  "scout-2": "S2",
-  "cargo-1": "C1",
-  "rover-1": "R1",
-  "relay-1": "X1",
-};
+const INITIALS: Record<string, string> = { scout: "S", cargo: "C", rover: "R", relay: "X" };
 
 export const planName = (id: string): string => PLAN_NAMES[id] ?? id;
-export const typeName = (id: string): string => TYPE_NAMES[id] ?? id;
 export const originName = (origin: Origin): string => ORIGIN_NAMES[origin];
 export const agentName = (id: string): string => id.charAt(0).toUpperCase() + id.slice(1);
-export const agentLabel = (id: string): string => LABELS[id] ?? id.slice(0, 2);
+
+/** "scout-2" becomes "S2". A type nobody has named before keeps its first two letters. */
+export function agentLabel(id: string): string {
+  const [kind = id, number = ""] = id.split("-");
+  return `${INITIALS[kind] ?? agentName(kind).slice(0, 2)}${number}`;
+}
+
+/** Text colour of an agent's name. Agents without a colour of their own use plain ink. */
+export const agentInk = (id: string): string => `var(--agent-${id}, var(--color-ink))`;
 
 export function clock(seconds: number): string {
   const whole = Math.max(0, Math.floor(seconds));

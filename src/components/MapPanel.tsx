@@ -19,6 +19,13 @@ const LAYER_NAMES: { key: keyof MapLayers; name: string; title: string }[] = [
   { key: "routes", name: "Routes", title: "Planned routes. Selecting an agent shows only its own." },
 ];
 
+const ARROWS: Record<string, Cell> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
 function hasWebGl(): boolean {
   return document.createElement("canvas").getContext("webgl2") !== null;
 }
@@ -54,6 +61,23 @@ export function MapPanel(props: MapPanelProps) {
   });
   const [hover, setHover] = useState<Cell | null>(null);
   const [spot, setSpot] = useState<string | null>(null);
+  const [cursor, setCursor] = useState<Cell | null>(null);
+  const [cols, rows] = scenario.grid_size;
+  const onKey = (e: React.KeyboardEvent) => {
+    const step = ARROWS[e.key];
+    if (e.target !== e.currentTarget || (!step && e.key !== "Enter")) return;
+    e.preventDefault();
+    const [x, y] = cursor ?? focus ?? [cols / 2, rows / 2];
+    const stride = e.shiftKey ? 5 : 1;
+    if (step) {
+      const next: Cell = [
+        Math.max(0, Math.min(cols - 1, x + stride * step[0])),
+        Math.max(0, Math.min(rows - 1, y + stride * step[1])),
+      ];
+      setCursor(next);
+      setHover(next);
+    } else if (cursor) cellClicked(cursor);
+  };
   const detection = frame.detections.find((d) => d.id === spot) ?? null;
 
   const cellClicked = (cell: Cell) => {
@@ -81,7 +105,7 @@ export function MapPanel(props: MapPanelProps) {
     trails,
     preview,
     draft: action?.kind === "no_fly" ? action.corners : [],
-    focus,
+    focus: cursor ?? focus,
     picking: action !== null,
     glideMs,
     onCell: cellClicked,
@@ -135,7 +159,14 @@ export function MapPanel(props: MapPanelProps) {
           <span className="figure">{frame.wind.deg.toFixed(0)}°</span>
         </span>
       </div>
-      <div className="relative min-h-0 flex-1">
+      <div
+        className="map relative min-h-0 flex-1"
+        role="application"
+        aria-label="Map. Arrow keys move a cell marker, Shift moves it five cells, Enter acts on the cell."
+        tabIndex={0}
+        onKeyDown={onKey}
+        onBlur={(e) => e.target === e.currentTarget && setCursor(null)}
+      >
         {flat ? (
           <PlateMap {...shared} />
         ) : (
@@ -154,7 +185,10 @@ export function MapPanel(props: MapPanelProps) {
         )}
         {failure && <p className="absolute left-2 top-2 bg-surface px-2 py-1 text-xs text-attention">{failure}</p>}
         {hover && camera !== "city" && (
-          <p className="figure pointer-events-none absolute bottom-7 left-2 bg-surface px-2 py-1 text-xs text-ink-2">
+          <p
+            aria-live={cursor ? "polite" : "off"}
+            className="figure pointer-events-none absolute bottom-7 left-2 bg-surface px-2 py-1 text-xs text-ink-2"
+          >
             {hover.join(", ")} {frame.terrain[hover[1]]?.[hover[0]]}, smoke{" "}
             {(frame.plume[hover[1]]?.[hover[0]] ?? 0).toFixed(2)}, belief{" "}
             {(frame.belief_heatmap[hover[1]]?.[hover[0]] ?? 0).toFixed(3)}

@@ -4,13 +4,6 @@ export type Symbol = "scout" | "cargo" | "rover" | "relay" | "base" | "unconfirm
 
 export const SYMBOLS: Symbol[] = ["scout", "cargo", "rover", "relay", "base", "unconfirmed", "confirmed"];
 
-export function symbolFor(type: string): Symbol {
-  if (type.startsWith("scout")) return "scout";
-  if (type.startsWith("cargo")) return "cargo";
-  if (type.startsWith("ground")) return "rover";
-  return "relay";
-}
-
 function polygon(ctx: CanvasRenderingContext2D, points: [number, number][]) {
   ctx.beginPath();
   points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));

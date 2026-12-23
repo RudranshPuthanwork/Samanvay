@@ -1,6 +1,6 @@
 import type { Cell, Frame, MapProps, Scenario } from "../types";
 import { agentLabel } from "../lib/format";
-import { type Symbol, symbolFor } from "./symbols";
+import type { Symbol } from "./symbols";
 import { ATTENTION, BELIEF_FLOOR, INK, INK_3, SAFETY, agentColour } from "./palette";
 
 const REPORTED = 0.25; // The planner sends an agent to check a cell from here
@@ -44,7 +44,7 @@ export function agentMarks(frame: Frame, scenario: Scenario, selected: string | 
       id: agent.id,
       agent: agent.id,
       cell,
-      symbol: symbolFor(agent.type),
+      symbol: scenario.roster.find((row) => row.agent_id === agent.id)?.symbol ?? "rover",
       colour: gone ? SAFETY : agent.id === selected ? ATTENTION : agentColour(agent.id),
       label: `${agentLabel(agent.id)}${gone ? " out" : agent.connected ? "" : " silent"}`,
       labelColour: gone || !agent.connected ? SAFETY : INK,

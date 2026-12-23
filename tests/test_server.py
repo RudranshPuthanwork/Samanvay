@@ -17,9 +17,8 @@ OBJECTIVE = "Assess the whole area, then search sectors B and C, deliver medkits
 @pytest.fixture
 def client(tmp_path: Path) -> Iterator[TestClient]:
     public = tmp_path / "public"
-    (public / "zones").mkdir(parents=True)
+    public.mkdir()
     (public / "mumbai.pmtiles").write_bytes(bytes(range(100)))
-    (public / "zones" / "bandra.json").write_text('{"id": "bandra"}', encoding="utf-8")
     (tmp_path / "secret.json").write_text("{}", encoding="utf-8")
     app = create_app("F1", 42, "practice", tmp_path / "runs", tmp_path / "keys" / "k.pem", public, tmp_path / "no-dist")
     with TestClient(app) as test_client:
@@ -56,16 +55,6 @@ def test_map_tiles_support_byte_ranges(client: TestClient) -> None:
     assert get("bytes=-5").content == bytes(range(95, 100))
     assert get("bytes=90-").content == bytes(range(90, 100))
     assert get("bytes=200-300").status_code == 416
-
-
-@pytest.mark.parametrize("zone", ["nowhere", "..%2F..%2Fsecret", "..%5C..%5Csecret", "%2e%2e%2f%2e%2e%2fsecret"])
-def test_only_listed_zones_are_served(client: TestClient, zone: str) -> None:
-    assert client.get("/api/zones/bandra").json() == {"id": "bandra"}
-    assert client.get(f"/api/zones/{zone}").status_code == 404
-
-
-def test_there_is_no_evidence_to_show_yet(client: TestClient) -> None:
-    assert client.get("/api/evidence").json() == {"valid": False, "summary": "No valid evaluation yet", "entries": []}
 
 
 def test_the_debrief_stays_closed_until_the_mission_ends(client: TestClient) -> None:

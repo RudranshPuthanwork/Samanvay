@@ -1,4 +1,4 @@
-/** Messages of schema 2.1, as defined in samanvay/core/models.py. */
+/** Messages of schema 2.4, as defined in samanvay/core/models.py. */
 
 export type Cell = [number, number];
 export type Grid = number[][];
@@ -85,11 +85,27 @@ export interface MissionState {
   policy: PolicyConfig;
   speed: number;
   duration_s: number;
+  inputs: ScriptedInput[]; // What the operator did so far
+}
+
+/** One operator input at a set time, in the form the run log uses. */
+export interface ScriptedInput {
+  t: number;
+  input: "submit" | "confirm" | "end" | "policy" | "no_fly" | "command" | "assign" | "respond" | "inject";
+  event_type?: InjectableEvent;
+  cell?: Cell | null;
+  agent_id?: string | null;
+  duration_s?: number | null;
+  wind_deg?: number | null;
+  wind_mps?: number | null;
+  [field: string]: unknown;
 }
 
 export interface RosterRow {
   agent_id: string;
   type: string;
+  name: string;
+  symbol: "scout" | "cargo" | "rover" | "relay";
   speed_mps: number;
   endurance_min: number;
   sensor: string;
@@ -97,10 +113,58 @@ export interface RosterRow {
   payload_capacity: number;
 }
 
+export type Family = "F1" | "F2" | "F3" | "F4";
+
+/** An agent type declared as data. The server checks it before the planner sees it. */
+export interface AgentTypeDeclaration {
+  id: string;
+  name: string;
+  moves: "air" | "ground";
+  skills: string[];
+  crosses: string[];
+  speed_mps: number;
+  endurance_min: number;
+  radio_range_m: number;
+  kits: number;
+  sensor: { footprint_radius: number; p_detect: number; p_false_alarm: number } | null;
+}
+
+export type Urgency = "critical" | "serious" | "stable";
+
+/** Changes made in the Scenario Lab. What is left out keeps its standard value. */
+export interface MissionSetup {
+  centre?: Cell;
+  fire?: Cell;
+  wind_deg?: number;
+  wind_mps?: number;
+  fleet?: string[];
+  declared?: AgentTypeDeclaration[];
+  rubble?: Cell[];
+  water?: Cell[];
+  survivors?: { cell: Cell; urgency: Urgency }[];
+}
+
+/** Everything needed to start a mission, and to start the same one again. */
+export interface MissionPlan {
+  family: Family;
+  zone: string;
+  seed: number;
+  setup: MissionSetup;
+  rival: string | null;
+  inputs: ScriptedInput[];
+}
+
 export interface Scenario {
   scenario_id: string;
-  family: string;
+  family: Family;
+  family_name: string;
   seed: number;
+  setup: MissionSetup;
+  centre: Cell;
+  fire: Cell | null;
+  planner: string;
+  planner_name: string;
+  rival: string | null;
   zone: string;
   zone_name: string;
   zone_mapped: boolean;
@@ -194,14 +258,27 @@ export interface Comms {
   sent_this_tick: CommsItem[];
 }
 
+/** The rival planner's world. Same shape as ours, so the same map draws it. */
+export type Rival = Frame & { planner: string; planner_name: string; ended: boolean };
+
+export interface PlannerResult {
+  planner: string;
+  name: string;
+  aided: number;
+  survivors: number;
+  aid: number;
+  agents_out: number;
+  duplicate_tasks: number;
+  questions: number;
+}
+
 export interface Report {
   scenario_id: string;
   objective: string;
   duration_s: number;
   planned_s: number;
-  aid_achieved: number;
-  duplicate_tasks: number;
-  escalations: number;
+  result: PlannerResult;
+  rival: PlannerResult | null;
   agents: { id: string; status: string; battery: number }[];
   survivors: {
     id: string;
@@ -223,6 +300,7 @@ export interface Report {
 export type ServerMessage =
   | { type: "SNAPSHOT"; payload: Frame & Scenario & { mission: MissionState } }
   | { type: "TICK"; payload: Partial<Frame> & { events_this_tick: SimEvent[] } }
+  | { type: "RIVAL"; payload: Partial<Frame> & { planner: string; planner_name: string; ended: boolean } }
   | { type: "EVENTS"; payload: SimEvent[] }
   | { type: "MISSION_STATE"; payload: MissionState }
   | { type: "ERROR"; payload: { message: string; request: string } }
@@ -253,7 +331,7 @@ export type ClientMessage =
   | { type: "SET_NO_FLY_POLYGON"; polygon: Cell[] }
   | { type: "SIM_CONTROL"; action: "play" | "pause" }
   | { type: "SIM_CONTROL"; action: "speed"; speed: number }
-  | { type: "SIM_CONTROL"; action: "reset"; seed: number; family: string; zone: string };
+  | ({ type: "SIM_CONTROL"; action: "reset" } & MissionPlan);
 
 /** What the next click on the map will do. */
 export type MapAction =
@@ -269,6 +347,13 @@ export interface MapLayers {
   routes: boolean;
 }
 
+/** Something placed by hand in the Scenario Lab. */
+export interface Pin {
+  cell: Cell;
+  kind: "epicentre" | "fire" | "rubble" | "water" | "survivor";
+  label: string;
+}
+
 /** Props shared by the 3D map and the 2D plate, so either can stand in for the other. */
 export interface MapProps {
   frame: Frame;
@@ -280,6 +365,7 @@ export interface MapProps {
   draft: Cell[];
   focus: Cell | null;
   picking: boolean;
+  pins?: Pin[];
   glideMs: number;
   onCell: (cell: Cell) => void;
   onHover: (cell: Cell | null) => void;

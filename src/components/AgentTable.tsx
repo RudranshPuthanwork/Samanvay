@@ -1,5 +1,5 @@
-import type { AgentState, Frame } from "../types";
-import { clock, percent, taskLabel, typeName } from "../lib/format";
+import type { AgentState, Frame, RosterRow } from "../types";
+import { clock, percent, taskLabel, agentInk } from "../lib/format";
 
 const STATUS: Record<AgentState["status"], string> = {
   idle: "idle",
@@ -12,20 +12,21 @@ const STATUS: Record<AgentState["status"], string> = {
   failed: "failed",
 };
 
-function workOf(agent: AgentState): string {
+function workOf(agent: AgentState, row: RosterRow | undefined): string {
   const task = agent.queue[0];
-  if (!task) return agent.type === "relay_drone" && agent.status === "executing" ? "relaying" : STATUS[agent.status];
+  if (!task) return row?.symbol === "relay" && agent.status === "executing" ? "relaying" : STATUS[agent.status];
   const more = agent.queue.length > 1 ? `, ${agent.queue.length - 1} more` : "";
   return `${STATUS[agent.status]}: ${taskLabel(task)}${more}`;
 }
 
 interface AgentTableProps {
   frame: Frame;
+  roster: RosterRow[];
   selected: string | null;
   onSelect: (id: string | null) => void;
 }
 
-export function AgentTable({ frame, selected, onSelect }: AgentTableProps) {
+export function AgentTable({ frame, roster, selected, onSelect }: AgentTableProps) {
   const agents = Object.values(frame.agents);
   const out = agents.filter((a) => a.status === "lost" || a.status === "failed").length;
   const silent = agents.filter((a) => !a.connected).length - out;
@@ -49,6 +50,7 @@ export function AgentTable({ frame, selected, onSelect }: AgentTableProps) {
       </div>
       <ul>
         {agents.map((agent) => {
+          const row = roster.find((r) => r.agent_id === agent.id);
           const gone = agent.status === "lost" || agent.status === "failed";
           const low = agent.battery <= agent.reserve_required + 0.05;
           const lease = agent.lease ? agent.lease.expires_t - frame.t : null;
@@ -57,17 +59,17 @@ export function AgentTable({ frame, selected, onSelect }: AgentTableProps) {
               <button
                 type="button"
                 aria-pressed={selected === agent.id}
-                title={typeName(agent.type)}
+                title={row?.name}
                 onClick={() => onSelect(selected === agent.id ? null : agent.id)}
                 className={`grid min-h-[38px] w-full grid-cols-[64px_1fr_92px_52px] items-center gap-2 border-t border-rule px-3 text-left text-xs ${
                   selected === agent.id ? "bg-surface-raised" : "hover:bg-surface-raised"
                 }`}
               >
-                <span className="figure text-sm" style={{ color: `var(--agent-${agent.id})` }}>
+                <span className="figure text-sm" style={{ color: agentInk(agent.id) }}>
                   {agent.id}
                 </span>
                 <span className={gone ? "text-safety" : "text-ink-2"}>
-                  {workOf(agent)}
+                  {workOf(agent, row)}
                   {!agent.connected && !gone && (
                     <span className="block text-attention">
                       last heard <span className="figure">{clock(agent.last_heard_t)}</span>

@@ -89,9 +89,6 @@ def create_app(
     app = FastAPI(title="SAMANVAY", version="3.0.0", lifespan=lifespan, docs_url=None, redoc_url=None)
     app.state.session = session
 
-    def zone_ids() -> set[str]:
-        return {p.stem for p in (public_dir / "zones").glob("*.json")}
-
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "scenario": session.mission.sim.scenario_id, "phase": session.mission.phase}
@@ -102,19 +99,6 @@ def create_app(
         if not path.exists():
             return JSONResponse({"error": "The map file is not installed"}, status_code=404)
         return ranged(path, request.headers.get("range"), "application/vnd.pmtiles")
-
-    @app.get("/api/zones")
-    def zones() -> Response:
-        path = public_dir / "zones.json"
-        if not path.exists():
-            return JSONResponse({"zones": [], "default_zone_id": None})
-        return JSONResponse(json.loads(path.read_text(encoding="utf-8")))
-
-    @app.get("/api/zones/{zone_id}")
-    def zone_file(zone_id: str) -> Response:
-        if zone_id not in zone_ids():  # Only names found on disk, never a path from the request
-            return JSONResponse({"error": "There is no such zone"}, status_code=404)
-        return FileResponse(public_dir / "zones" / f"{zone_id}.json", media_type="application/json")
 
     @app.get("/api/report")
     async def report() -> Response:
@@ -127,11 +111,6 @@ def create_app(
         if session.log_path is None:
             return JSONResponse({"error": "No run log has been saved"}, status_code=404)
         return FileResponse(session.log_path, media_type="application/x-ndjson", filename=session.log_path.name)
-
-    @app.get("/api/evidence")
-    def evidence() -> dict[str, Any]:
-        """Evaluation results. There are none yet: the evaluation is Milestone 5."""
-        return {"valid": False, "summary": "No valid evaluation yet", "entries": []}
 
     @app.websocket("/ws")
     async def console(socket: WebSocket) -> None:

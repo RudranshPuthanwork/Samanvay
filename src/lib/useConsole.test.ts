@@ -11,10 +11,18 @@ const mission: MissionState = {
   policy: { max_p_agent_loss: null, p1_fail_floor: 0.3, exchange_rate_agent_loss_vs_esa: null },
   speed: 1,
   duration_s: 1800,
+  inputs: [],
 };
 const scenario: Scenario = {
   scenario_id: "F1_s0001",
   family: "F1",
+  family_name: "Urban earthquake",
+  setup: {},
+  centre: [1, 0],
+  fire: null,
+  planner: "S",
+  planner_name: "SAMANVAY",
+  rival: null,
   seed: 1,
   zone: "practice",
   zone_name: "Practice grid",
@@ -94,6 +102,22 @@ describe("console state", () => {
     const fresh = reduce(busy, { type: "SNAPSHOT", payload: { ...frame, ...scenario, seed: 2, mission } });
     expect(fresh).toMatchObject({ events: [], notice: null, forecast: null, scenario: { seed: 2 } });
     expect(fresh.history).toHaveLength(1);
+  });
+
+  it("keeps both planners second by second", () => {
+    const loaded = reduce(EMPTY, { type: "SNAPSHOT", payload: { ...frame, ...scenario, rival: "B1", mission } });
+    const rival = { ...frame, planner: "B1", planner_name: "Nearest agent, re-planned", ended: false };
+    const first = reduce(loaded, { type: "RIVAL", payload: rival });
+    const kpis = { ...frame.kpis, aid_achieved: 1.5 };
+    const next = reduce(reduce(first, tick(1)), {
+      type: "RIVAL",
+      payload: { t: 1, kpis, planner: "B1", planner_name: "Nearest agent, re-planned", ended: false },
+    });
+    expect(next.race.map((p) => [p.t, p.ours.aid, p.theirs.aid])).toEqual([
+      [0, 0, 0],
+      [1, 0, 1.5],
+    ]);
+    expect(next.rival?.plume).toEqual([[0.1, 0.2]]);
   });
 
   it("closes the question when the server says so", () => {

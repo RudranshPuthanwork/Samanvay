@@ -1,4 +1,4 @@
-"""Inter-module schemas (Spec 5.3), version 2.3.
+"""Inter-module schemas (Spec 5.3), version 2.4.
 
 Changes are listed in ``docs/adr/0009-schema-2-2.md`` and ``docs/adr/0011-schema-2-3.md``. Every message that
 crosses a module, the WebSocket or the disk is one of these models.
@@ -9,7 +9,7 @@ from typing import Annotated, Any, Final, Literal, Union
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
-SCHEMA_VERSION: Final[str] = "2.3.0"
+SCHEMA_VERSION: Final[str] = "2.4.0"
 
 
 # -----------------------------------------------------------------------------
@@ -409,6 +409,7 @@ class MissionState(BaseModel):
     policy: PolicyConfig = Field(default_factory=PolicyConfig)
     speed: float = 1.0
     duration_s: float = 1800.0
+    inputs: list[dict[str, Any]] = Field(default_factory=list)  # What the operator did, as in the run log
 
 
 class DetectionView(BaseModel):
@@ -656,12 +657,37 @@ class SetNoFlyPolygon(_Inbound):
     polygon: list[Cell] = Field(min_length=3, max_length=64)
 
 
+class ScriptedInput(BaseModel):
+    """One operator input at a set time: from a shared link, or planned in the Scenario Lab."""
+
+    model_config = ConfigDict(extra="forbid")
+    t: float = Field(ge=0.0, le=1800.0)
+    input: Literal["submit", "confirm", "end", "policy", "no_fly", "command", "assign", "respond", "inject"]
+    objective: str = Field(default="", max_length=2000)
+    policy: PolicyConfig = Field(default_factory=PolicyConfig)
+    polygon: list[tuple[int, int]] = Field(default_factory=list, max_length=100)
+    agent_id: str | None = Field(default=None, max_length=40)
+    target: tuple[int, int] = (0, 0)
+    task_id: str = Field(default="", max_length=60)
+    escalation_id: int = 0
+    option: str = Field(default="", max_length=40)
+    event_type: Literal["AFTERSHOCK", "DETECTION", "COMMS_LOSS", "BATTERY_FAULT", "AGENT_FAILURE", "WEATHER_CHANGE"] = (
+        "DETECTION"
+    )
+    origin: Literal["operator_injected"] = "operator_injected"
+    cell: tuple[int, int] | None = None
+    duration_s: float | None = Field(default=None, gt=0.0, le=600.0)
+    wind_deg: float | None = Field(default=None, ge=0.0, le=360.0)
+    wind_mps: float | None = Field(default=None, ge=0.0, le=20.0)
+
+
 class SimControl(_Inbound):
     type: Literal["SIM_CONTROL"]
     action: Literal["play", "pause", "speed", "reset"]
     speed: float = Field(default=1.0, ge=1.0, le=20.0)
     setup: dict[str, Any] | None = None  # Checked as a MissionSetup before it is used
     rival: str | None = Field(default=None, max_length=10)
+    inputs: list[ScriptedInput] = Field(default_factory=list, max_length=400)
     seed: int = Field(default=42, ge=0, le=999_999)
     family: Literal["F1", "F2", "F3", "F4"] = "F1"
     zone: Literal["vile_parle_west", "andheri", "bandra", "dharavi", "colaba", "practice"] = "vile_parle_west"

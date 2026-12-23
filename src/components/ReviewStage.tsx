@@ -1,59 +1,134 @@
 import { useEffect, useState } from "react";
-import type { Report } from "../types";
+import type { PlannerResult, Report } from "../types";
+import type { Transport } from "../lib/transport";
 import { TAG_COLOUR, agentName, clock, plain, unbroken } from "../lib/format";
+import { ResultsView } from "./ResultsView";
 
-type Loaded = { report: Report; evidence: string } | { failure: string } | null;
-
-async function load(signal: AbortSignal): Promise<{ report: Report; evidence: string }> {
-  const [report, evidence] = await Promise.all([fetch("/api/report", { signal }), fetch("/api/evidence", { signal })]);
-  if (!report.ok || !evidence.ok) throw new Error(`the server answered ${report.ok ? evidence.status : report.status}`);
-  return {
-    report: (await report.json()) as Report,
-    evidence: ((await evidence.json()) as { summary: string }).summary,
-  };
-}
+type Loaded = { report: Report } | { failure: string } | null;
 
 const at = (t: number | null) => (t === null ? <span className="font-sans text-ink-3">never</span> : clock(t));
 
-/** What happened, once the mission is over and the truth may be told. */
-export function ReviewStage() {
+/** What happened in this mission, and what all the evaluated missions say. */
+export function ReviewStage({ transport, ended }: { transport: Transport; ended: boolean }) {
+  const [page, setPage] = useState<"mission" | "evaluation">(ended ? "mission" : "evaluation");
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <nav aria-label="Review" className="flex h-9 shrink-0 items-center gap-1 border-b border-rule px-4">
+        <button
+          type="button"
+          disabled={!ended}
+          title={ended ? undefined : "Opens when a mission has ended"}
+          aria-current={page === "mission" ? "page" : undefined}
+          className={`text-button ${page === "mission" ? "is-on" : ""}`}
+          onClick={() => setPage("mission")}
+        >
+          This mission
+        </button>
+        <button
+          type="button"
+          aria-current={page === "evaluation" ? "page" : undefined}
+          className={`text-button ${page === "evaluation" ? "is-on" : ""}`}
+          onClick={() => setPage("evaluation")}
+        >
+          Evaluation
+        </button>
+        <a href="/case-study/" className="text-button ml-auto underline underline-offset-4">
+          How it works
+        </a>
+      </nav>
+      {page === "mission" ? (
+        <Debrief transport={transport} />
+      ) : (
+        <main className="min-h-0 flex-1 overflow-y-auto p-6">
+          <ResultsView />
+        </main>
+      )}
+    </div>
+  );
+}
+
+const COLUMNS: { name: string; value: (r: PlannerResult) => string }[] = [
+  { name: "Survivors aided", value: (r) => `${r.aided} of ${r.survivors}` },
+  { name: "Aid", value: (r) => r.aid.toFixed(2) },
+  { name: "Agents out", value: (r) => String(r.agents_out) },
+  { name: "Done twice", value: (r) => String(r.duplicate_tasks) },
+  { name: "Questions", value: (r) => String(r.questions) },
+];
+
+async function saveLog(transport: Transport, name: string) {
+  const url = URL.createObjectURL(await transport.log());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+/** The debrief. The truth may be told once a mission is over. */
+function Debrief({ transport }: { transport: Transport }) {
   const [loaded, setLoaded] = useState<Loaded>(null);
   useEffect(() => {
-    const stop = new AbortController();
-    load(stop.signal)
-      .then(setLoaded)
-      .catch((error: Error) => {
-        if (!stop.signal.aborted) setLoaded({ failure: error.message });
-      });
-    return () => stop.abort();
-  }, []);
+    let left = false;
+    transport
+      .report()
+      .then((report) => !left && setLoaded({ report }))
+      .catch((error: Error) => !left && setLoaded({ failure: error.message }));
+    return () => {
+      left = true;
+    };
+  }, [transport]);
 
   if (loaded === null) return <main className="flex-1 p-6 text-sm text-ink-3">Reading the debrief</main>;
   if ("failure" in loaded) {
     return <main className="flex-1 p-6 text-sm text-safety">The debrief could not be read: {loaded.failure}.</main>;
   }
-  const { report, evidence } = loaded;
+  const { report } = loaded;
+  const { result, rival } = report;
   const found = report.survivors.filter((s) => s.detected_t !== null).length;
-  const aided = report.survivors.filter((s) => s.aided_t !== null).length;
   const lost = report.agents.filter((a) => a.status === "lost" || a.status === "failed");
 
   return (
     <main className="flex min-h-0 flex-1">
       <section className="w-[46%] overflow-y-auto border-r border-rule p-6">
         <h2 className="text-2xl font-semibold">
-          <span className="figure">{aided}</span> of <span className="figure">{report.survivors.length}</span> survivors
-          aided
+          <span className="figure">{result.aided}</span> of <span className="figure">{report.survivors.length}</span>{" "}
+          survivors aided
         </h2>
         <p className="mt-1 text-sm text-ink-2">
           {found} were found in {clock(report.duration_s)} of a planned {clock(report.planned_s)}. Aid achieved{" "}
-          <span className="figure">{report.aid_achieved.toFixed(2)}</span>.{" "}
-          {report.escalations === 1 ? "1 question" : `${report.escalations} questions`} went to the commander.{" "}
-          {report.duplicate_tasks === 0 ? "No task" : report.duplicate_tasks} was done twice.{" "}
+          <span className="figure">{result.aid.toFixed(2)}</span>.{" "}
+          {result.questions === 1 ? "1 question" : `${result.questions} questions`} went to the commander.{" "}
+          {result.duplicate_tasks === 0 ? "No task was done twice." : `Tasks done twice: ${result.duplicate_tasks}.`}{" "}
           {lost.length === 0
             ? "Every agent came through."
             : `Out of action: ${lost.map((a) => agentName(a.id)).join(", ")}.`}
         </p>
         <p className="mt-1 text-xs text-ink-3">{report.objective}</p>
+
+        {rival && (
+          <>
+            <h3 className="mb-1 mt-6 text-base font-medium">Against {rival.name}</h3>
+            <table className="table w-full text-xs">
+              <thead>
+                <tr>
+                  <th></th>
+                  <th className="text-right">{result.name}</th>
+                  <th className="text-right">{rival.name}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {COLUMNS.map(({ name, value }) => (
+                  <tr key={name}>
+                    <td>{name}</td>
+                    <td className="figure text-right">{value(result)}</td>
+                    <td className="figure text-right">{value(rival)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-1 text-xs text-ink-3">One mission is an example. The evaluation has the averages.</p>
+          </>
+        )}
 
         <h3 className="mb-1 mt-6 text-base font-medium">Survivors</h3>
         <p className="mb-2 text-xs text-ink-3">The true positions, shown only now. The planner never had them.</p>
@@ -93,9 +168,13 @@ export function ReviewStage() {
                 </li>
               ))}
             </ul>
-            <a href="/api/report/log" download className="button mt-3 inline-block">
+            <button
+              type="button"
+              className="button mt-3"
+              onClick={() => void saveLog(transport, report.log.file ?? "run.jsonl")}
+            >
               Download the signed log
-            </a>
+            </button>
             <p className="mt-2 text-xs text-ink-3">
               The signature shows the file has not changed since this machine wrote it. It does not show who ran the
               machine.
@@ -104,11 +183,6 @@ export function ReviewStage() {
         ) : (
           <p className="text-sm text-safety">The log could not be saved, so there is nothing to verify.</p>
         )}
-
-        <h3 className="mb-1 mt-6 text-base font-medium">Evaluation</h3>
-        <p className="text-sm text-ink-2">
-          {evidence}. One mission is an example, not evidence that this planner beats another.
-        </p>
       </section>
       <section className="flex min-w-0 flex-1 flex-col p-6 pr-0">
         <h3 className="mb-2 text-base font-medium">

@@ -31,7 +31,7 @@ export function MissionLog({ decisions, events, selected, onSelect, onEvent }: M
   }, [decisions, events, show]);
 
   return (
-    <section aria-labelledby="log-title" className="flex min-h-0 flex-1 flex-col">
+    <section aria-labelledby="log-title" className="flex min-h-[180px] flex-1 flex-col">
       <div className="panel-head border-b border-rule">
         <h2 id="log-title">Log</h2>
         <span className="flex gap-1">

@@ -1,6 +1,7 @@
 """Command line: ``python -m samanvay <command>``."""
 
 import argparse
+import json
 import platform
 import socket
 import sys
@@ -111,10 +112,32 @@ def cmd_verify_log(args: argparse.Namespace) -> None:
         raise SystemExit(1)
 
 
+def cmd_record(args: argparse.Namespace) -> None:
+    """Run a mission and keep every message a console would have heard."""
+    from samanvay.run.local import record
+
+    plan = json.loads(args.plan.read_text(encoding="utf-8")) if args.plan else {}
+    plan = {"family": args.family, "seed": args.seed, "zone": args.zone, "rival": args.rival, **plan}
+    size = record(plan, args.out, args.duration)
+    print(f"{args.out}: {size / 1e6:.2f} MB")
+
+
 def cmd_evaluate(args: argparse.Namespace) -> None:
     """Run an experiment of docs/preregistration.md. Finished missions are never run again."""
     from samanvay.eval import experiments
     from samanvay.eval.registry import FreezeError
+
+    if args.experiment == "summary":
+        from samanvay.eval.summary import summarise, write_csv
+
+        args.out.mkdir(parents=True, exist_ok=True)
+        found = summarise(args.registry)
+        (args.out / "evidence.json").write_text(json.dumps(found, indent=1) + "\n", encoding="utf-8", newline="\n")
+        write_csv(args.registry, args.out / "evidence.csv")
+        for row in found["targets"]:
+            mark = {True: "MET   ", False: "MISSED", None: "      "}[row["met"]]
+            print(f"{mark}  {row['n']}. {row['measure']}: {row['result']} (target: {row['target']})")
+        return
 
     makers: dict[str, Callable[..., Iterator[experiments.Job]]] = {
         "main": experiments.main_jobs,
@@ -245,11 +268,20 @@ def build_parser() -> argparse.ArgumentParser:
     check.set_defaults(func=cmd_verify_log)
 
     evaluate = commands.add_parser("evaluate", help="run a preregistered experiment")
-    evaluate.add_argument("experiment", choices=("main", "stress", "random", "crawler"))
+    evaluate.add_argument("experiment", choices=("main", "stress", "random", "crawler", "summary"))
     evaluate.add_argument("--n", type=int, help="seeds per family, or missions; default as preregistered")
     evaluate.add_argument("--workers", type=int, default=4)
     evaluate.add_argument("--registry", type=Path, default=ROOT / "results" / "registry.jsonl")
+    evaluate.add_argument("--out", type=Path, default=ROOT / "public", help="folder for the summary")
     evaluate.set_defaults(func=cmd_evaluate)
+
+    recorder = commands.add_parser("record", help="record a mission for the web version")
+    scenario_options(recorder)
+    recorder.add_argument("--rival", choices=("B0", "B1", "B2", "B3"))
+    recorder.add_argument("--plan", type=Path, help="scenario file saved in the lab")
+    recorder.add_argument("--duration", type=int, default=1800, help="seconds")
+    recorder.add_argument("--out", type=Path, required=True, help="file ending in .jsonl.gz")
+    recorder.set_defaults(func=cmd_record)
     commands.add_parser("doctor", help="check this machine").set_defaults(func=cmd_doctor)
 
     scenario = commands.add_parser("scenario", help="print a scenario, ground truth included")

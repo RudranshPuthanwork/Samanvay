@@ -69,6 +69,11 @@ Thumbs.db
 *.pmtiles
 runs/
 recordings/
+# A few short ones are part of the website
+!public/recordings/
+
+# Built by scripts/build-runtime.mjs
+public/runtime/
 *.replay.jsonl
 
 # Signing keys

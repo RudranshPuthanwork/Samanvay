@@ -36,11 +36,11 @@ const NO_ZONES: { zones: ZoneMeta[] } = { zones: [] };
 const NO_BUILDINGS: { buildings: Footprint[] } = { buildings: [] };
 
 /** The five prepared districts, for the city view. */
-export const useZones = (): ZoneMeta[] => useJson("/api/zones", NO_ZONES).zones;
+export const useZones = (): ZoneMeta[] => useJson("/zones.json", NO_ZONES).zones;
 
 /** Building outlines of a mapped zone. */
 export const useFootprints = (zone: string, mapped: boolean): Footprint[] =>
-  useJson(mapped ? `/api/zones/${zone}` : null, NO_BUILDINGS).buildings;
+  useJson(mapped ? `/zones/${zone}.json` : null, NO_BUILDINGS).buildings;
 
 function inside([x, y]: LonLat, ring: LonLat[]): boolean {
   let within = false;
