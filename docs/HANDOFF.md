@@ -1,6 +1,6 @@
 # Handoff
 
-23 December 2026. Milestones 0 to 7 are built on `feat/m0-honest-mission`. What is left needs the owner and is in `docs/SESSIONS.md`.
+24 December 2026. Milestones 0 to 7 are built on `feat/m0-honest-mission`. What is left needs the owner and is in `docs/SESSIONS.md`.
 
 ## Rules for the next change
 
@@ -19,10 +19,13 @@ python paper/build.py
 
 `docs/adr/` has one note for each. Read 0010 first: it lists every departure from the specification.
 
+The interface was redesigned on 24 December. `DESIGN.md` has the new rules, and `scripts/slop-check.mjs` checks them. The planner did not change: the recheck gives the registered results.
+
 ## Found, not fixed
 
 - The rule has a silent band: a plan with clearly more aid, whose extra risk is not proven, is neither adopted nor asked about. The case study and the report say so. Fixing it means a new evaluation.
 - Agents are still lost, mostly in smoke. The numbers are in the results.
+- Smoke can drift over a drone that has already failed. That is 143 of the 144 seconds in dense smoke, and target 12 stays missed because of how it was written (`scripts/smoke_seconds.py`).
 - Dharavi and Colaba have large unmapped areas. Some Colaba seeds have a single survivor.
 - Escalations can come close together in some seeds (Vile Parle West seed 7).
 - If the base fails, planning stops.

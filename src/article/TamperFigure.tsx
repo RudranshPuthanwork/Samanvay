@@ -47,7 +47,7 @@ export function TamperFigure({ opening }: { opening: Tamper }) {
                 />
                 <span className="min-w-0">
                   <span className="block break-words">{r.text}</span>
-                  <span className={`figure block break-words text-xs ${own ? "text-ink-3" : "text-safety"}`}>
+                  <span className={`code block break-words text-xs ${own ? "text-ink-3" : "text-safety"}`}>
                     {clock(r.t)}, follows {short(r.prev)}, hash {short(r.hash)}
                     {!own && `, but the entry now gives ${short(r.recomputed)}`}
                   </span>

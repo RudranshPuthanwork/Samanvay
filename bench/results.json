@@ -1,0 +1,93 @@
+{
+ "machine": {
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "cores": 4,
+  "system": "Linux",
+  "python": "3.11.18",
+  "numpy": "2.4.6",
+  "note": ""
+ },
+ "lines": {
+  "planner": 6188
+ },
+ "rows": [
+  {
+   "part": "Route",
+   "size": "map graph and one path, 64 by 48 cells",
+   "median_ms": 4.9,
+   "max_ms": 5.78,
+   "repeats": 30
+  },
+  {
+   "part": "Auction",
+   "size": "5 tasks, 2 agents",
+   "median_ms": 2.37,
+   "max_ms": 2.6,
+   "repeats": 10
+  },
+  {
+   "part": "Auction",
+   "size": "10 tasks, 4 agents",
+   "median_ms": 9.12,
+   "max_ms": 9.65,
+   "repeats": 10
+  },
+  {
+   "part": "Auction",
+   "size": "20 tasks, 4 agents",
+   "median_ms": 54.78,
+   "max_ms": 73.12,
+   "repeats": 10
+  },
+  {
+   "part": "Auction",
+   "size": "20 tasks, 8 agents",
+   "median_ms": 44.96,
+   "max_ms": 63.2,
+   "repeats": 10
+  },
+  {
+   "part": "Auction",
+   "size": "40 tasks, 8 agents",
+   "median_ms": 252.61,
+   "max_ms": 270.19,
+   "repeats": 10
+  },
+  {
+   "part": "Foresight",
+   "size": "4 plans, 16 futures",
+   "median_ms": 44.65,
+   "max_ms": 46.67,
+   "repeats": 20
+  },
+  {
+   "part": "Foresight",
+   "size": "4 plans, 64 futures",
+   "median_ms": 121.48,
+   "max_ms": 128.77,
+   "repeats": 20
+  },
+  {
+   "part": "Foresight",
+   "size": "4 plans, 256 futures",
+   "median_ms": 465.92,
+   "max_ms": 474.88,
+   "repeats": 8
+  },
+  {
+   "part": "Relay",
+   "size": "best post for 4 agents",
+   "median_ms": 14.0,
+   "max_ms": 15.22,
+   "repeats": 30
+  },
+  {
+   "part": "Mission",
+   "size": "one simulated second, planning included",
+   "median_ms": 1.57,
+   "p95_ms": 49.59,
+   "max_ms": 344.46,
+   "repeats": 600
+  }
+ ]
+}

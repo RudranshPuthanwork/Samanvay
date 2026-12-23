@@ -36,6 +36,7 @@ Missions run on real streets in Vile Parle West, Andheri, Bandra, Dharavi and Co
 
 | ![Two planners side by side](docs/screens/final/compare.png) | ![The case study](docs/screens/final/case-study.png) |
 |---|---|
+| ![The first screen, with the disaster to run](docs/screens/final/brief.png) | ![Smoke from an industrial fire, and three plans to choose from](docs/screens/final/fire.png) |
 
 There are two ways to run it. On a laptop, a local Python server drives the console. As a website, the same Python code runs inside the browser and there is no server. Both take the same decisions, hash for hash, in the check that compares them.
 
@@ -69,8 +70,37 @@ Putting it on the web: [docs/deployment.md](docs/deployment.md).
 ## Results
 
 <!-- results: start -->
-The evaluation is still running. This section is written from its registry when it ends.
+4,350 simulated missions, on code frozen at the tag `eval-freeze`. The targets in [docs/preregistration.md](docs/preregistration.md) were written down first. **8 of 11 were met.**
+
+Difference in expected aid per mission, SAMANVAY minus the other planner, with its 95 % interval:
+
+| Disaster | Nearest agent, fixed | Nearest agent, re-planned | Auction, no Foresight | Routing optimiser |
+|---|---|---|---|---|
+| Urban earthquake | +2.58 [+2.09, +3.07] | +2.36 [+1.85, +2.88] | +0.13 [-0.10, +0.35] | +0.36 [+0.13, +0.59] |
+| Flood | +2.56 [+2.17, +2.96] | +2.42 [+1.95, +2.92] | +0.12 [-0.08, +0.32] | +0.26 [+0.02, +0.52] |
+| Industrial fire | +1.38 [+1.05, +1.74] | +0.84 [+0.58, +1.10] | +0.22 [+0.07, +0.38] | +0.30 [+0.14, +0.46] |
+| Earthquake at night, weak radio | +1.66 [+1.26, +2.06] | +1.23 [+0.84, +1.66] | +0.25 [-0.03, +0.54] | +0.21 [-0.10, +0.53] |
+
+Agents lost per mission, minus the auction without forecasts: -0.10 [-0.16, -0.05]. This comparison was made after the runs and was not a target.
+
+Targets:
+
+| Measure | Target | Result | Met |
+|---|---|---|---|
+| Aid, ahead of the nearest agent, re-planned (B1) | Interval above 0 in every family | F1 +2.36 [+1.85, +2.88], F2 +2.42 [+1.95, +2.92], F3 +0.84 [+0.58, +1.10], F4 +1.23 [+0.84, +1.66] | yes |
+| Rescues missed per mission | Not more than the routing optimiser (B3) | 0.33 against 0.34 | yes |
+| Agents lost | 0 in all runs | 61 in 400 missions | **no** |
+| Tasks done twice per mission | Fewer than B1 | 0.82 against 2.12 | yes |
+| Questions worth asking | At least 80 % | 69 % of 463 | **no** |
+| Decisions wrongly taken alone | At most 5 % | 0.4 % of 29259 | yes |
+| Questions per mission hour | At most 6 | 2.3 | yes |
+| Time from event to new plan, 95th percentile | Under 0.5 s | 0.38 s, mean over missions | yes |
+| Tasks moved, per agent in 10 minutes | Fewer than B1 | 0.82 against 4.30 | yes |
+| Randomised missions that finish and replay exactly | All 1,000 | 1000 of 1000 | yes |
+| Seconds a drone spends in dense smoke, randomised missions | 0 | 144 s in 1000 missions | **no** |
 <!-- results: end -->
+
+The seconds in dense smoke are almost all (143 of 144) drones that had already failed on the ground when smoke drifted over them. `scripts/smoke_seconds.py` repeats those six missions. The target stays missed, because that is how it was written down.
 
 The differences to the auction without forecasts and to the routing optimiser are the honest test, because those two get the same knowledge, routes and safety shield. The tables come from the run registry through `scripts/readme_results.py`.
 

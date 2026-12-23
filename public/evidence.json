@@ -1,0 +1,902 @@
+{
+ "missions": 4350,
+ "errors": 0,
+ "commit": "866945ec48ffceef59066b9d1fa96cc0bf6cccea",
+ "commits": 1,
+ "tag": "eval-freeze",
+ "checksum": "992091da",
+ "families": [
+  {
+   "id": "F1",
+   "name": "Urban earthquake",
+   "against": [
+    {
+     "planner": "B0",
+     "name": "Nearest agent, fixed",
+     "n": 100,
+     "mean": 2.582,
+     "low": 2.094,
+     "high": 3.073,
+     "p": 1.3350868716596303e-14,
+     "ahead": 88,
+     "behind": 11
+    },
+    {
+     "planner": "B1",
+     "name": "Nearest agent, re-planned",
+     "n": 100,
+     "mean": 2.356,
+     "low": 1.85,
+     "high": 2.884,
+     "p": 2.5697876965713837e-14,
+     "ahead": 87,
+     "behind": 12
+    },
+    {
+     "planner": "B2",
+     "name": "Auction, no Foresight",
+     "n": 100,
+     "mean": 0.128,
+     "low": -0.1,
+     "high": 0.354,
+     "p": 0.17869387884770183,
+     "ahead": 55,
+     "behind": 43
+    },
+    {
+     "planner": "B3",
+     "name": "Routing optimiser",
+     "n": 100,
+     "mean": 0.364,
+     "low": 0.128,
+     "high": 0.595,
+     "p": 0.005621926116625189,
+     "ahead": 64,
+     "behind": 35
+    }
+   ],
+   "profiles": [
+    {
+     "planner": "S",
+     "name": "SAMANVAY",
+     "missions": 100,
+     "esa": 9.82,
+     "aided_share": 0.855,
+     "agents_lost": 0.13,
+     "duplicates": 0.29,
+     "rescues_failed": 0.24,
+     "churn": 0.95,
+     "questions": 1.76
+    },
+    {
+     "planner": "B0",
+     "name": "Nearest agent, fixed",
+     "missions": 100,
+     "esa": 7.24,
+     "aided_share": 0.714,
+     "agents_lost": 0.41,
+     "duplicates": 0.03,
+     "rescues_failed": 0.89,
+     "churn": 0.11,
+     "questions": 0.0
+    },
+    {
+     "planner": "B1",
+     "name": "Nearest agent, re-planned",
+     "missions": 100,
+     "esa": 7.46,
+     "aided_share": 0.735,
+     "agents_lost": 0.36,
+     "duplicates": 1.13,
+     "rescues_failed": 0.91,
+     "churn": 4.89,
+     "questions": 0.0
+    },
+    {
+     "planner": "B2",
+     "name": "Auction, no Foresight",
+     "missions": 100,
+     "esa": 9.69,
+     "aided_share": 0.856,
+     "agents_lost": 0.32,
+     "duplicates": 0.02,
+     "rescues_failed": 0.28,
+     "churn": 0.1,
+     "questions": 0.0
+    },
+    {
+     "planner": "B3",
+     "name": "Routing optimiser",
+     "missions": 100,
+     "esa": 9.46,
+     "aided_share": 0.832,
+     "agents_lost": 0.37,
+     "duplicates": 0.43,
+     "rescues_failed": 0.32,
+     "churn": 4.6,
+     "questions": 0.0
+    }
+   ]
+  },
+  {
+   "id": "F2",
+   "name": "Flood",
+   "against": [
+    {
+     "planner": "B0",
+     "name": "Nearest agent, fixed",
+     "n": 100,
+     "mean": 2.563,
+     "low": 2.169,
+     "high": 2.955,
+     "p": 4.408204409287509e-16,
+     "ahead": 96,
+     "behind": 4
+    },
+    {
+     "planner": "B1",
+     "name": "Nearest agent, re-planned",
+     "n": 100,
+     "mean": 2.419,
+     "low": 1.946,
+     "high": 2.919,
+     "p": 1.3230806870617534e-14,
+     "ahead": 90,
+     "behind": 9
+    },
+    {
+     "planner": "B2",
+     "name": "Auction, no Foresight",
+     "n": 100,
+     "mean": 0.123,
+     "low": -0.079,
+     "high": 0.322,
+     "p": 0.06311915466331348,
+     "ahead": 62,
+     "behind": 35
+    },
+    {
+     "planner": "B3",
+     "name": "Routing optimiser",
+     "n": 100,
+     "mean": 0.263,
+     "low": 0.022,
+     "high": 0.519,
+     "p": 0.06311915466331348,
+     "ahead": 63,
+     "behind": 36
+    }
+   ],
+   "profiles": [
+    {
+     "planner": "S",
+     "name": "SAMANVAY",
+     "missions": 100,
+     "esa": 9.55,
+     "aided_share": 0.843,
+     "agents_lost": 0.0,
+     "duplicates": 0.27,
+     "rescues_failed": 0.5,
+     "churn": 0.6,
+     "questions": 0.01
+    },
+    {
+     "planner": "B0",
+     "name": "Nearest agent, fixed",
+     "missions": 100,
+     "esa": 6.99,
+     "aided_share": 0.707,
+     "agents_lost": 0.0,
+     "duplicates": 0.04,
+     "rescues_failed": 1.35,
+     "churn": 0.04,
+     "questions": 0.0
+    },
+    {
+     "planner": "B1",
+     "name": "Nearest agent, re-planned",
+     "missions": 100,
+     "esa": 7.14,
+     "aided_share": 0.698,
+     "agents_lost": 0.0,
+     "duplicates": 1.22,
+     "rescues_failed": 1.57,
+     "churn": 4.18,
+     "questions": 0.0
+    },
+    {
+     "planner": "B2",
+     "name": "Auction, no Foresight",
+     "missions": 100,
+     "esa": 9.43,
+     "aided_share": 0.842,
+     "agents_lost": 0.0,
+     "duplicates": 0.06,
+     "rescues_failed": 0.55,
+     "churn": 0.04,
+     "questions": 0.0
+    },
+    {
+     "planner": "B3",
+     "name": "Routing optimiser",
+     "missions": 100,
+     "esa": 9.29,
+     "aided_share": 0.824,
+     "agents_lost": 0.0,
+     "duplicates": 0.37,
+     "rescues_failed": 0.56,
+     "churn": 4.42,
+     "questions": 0.0
+    },
+    {
+     "planner": "E-thr",
+     "name": "Ask when confidence is low",
+     "missions": 100,
+     "esa": 9.7,
+     "aided_share": 0.865,
+     "agents_lost": 0.0,
+     "duplicates": 0.31,
+     "rescues_failed": 0.43,
+     "churn": 1.54,
+     "questions": 0.47
+    },
+    {
+     "planner": "E-util",
+     "name": "Ask when the margin is small",
+     "missions": 100,
+     "esa": 9.6,
+     "aided_share": 0.853,
+     "agents_lost": 0.0,
+     "duplicates": 0.21,
+     "rescues_failed": 0.44,
+     "churn": 0.74,
+     "questions": 7.49
+    }
+   ]
+  },
+  {
+   "id": "F3",
+   "name": "Industrial fire",
+   "against": [
+    {
+     "planner": "B0",
+     "name": "Nearest agent, fixed",
+     "n": 100,
+     "mean": 1.376,
+     "low": 1.053,
+     "high": 1.735,
+     "p": 4.298968542653632e-13,
+     "ahead": 85,
+     "behind": 8
+    },
+    {
+     "planner": "B1",
+     "name": "Nearest agent, re-planned",
+     "n": 100,
+     "mean": 0.839,
+     "low": 0.585,
+     "high": 1.097,
+     "p": 4.719651988581127e-09,
+     "ahead": 76,
+     "behind": 17
+    },
+    {
+     "planner": "B2",
+     "name": "Auction, no Foresight",
+     "n": 100,
+     "mean": 0.221,
+     "low": 0.068,
+     "high": 0.378,
+     "p": 0.02411591199112567,
+     "ahead": 54,
+     "behind": 36
+    },
+    {
+     "planner": "B3",
+     "name": "Routing optimiser",
+     "n": 100,
+     "mean": 0.297,
+     "low": 0.139,
+     "high": 0.463,
+     "p": 0.008419174301924412,
+     "ahead": 57,
+     "behind": 35
+    }
+   ],
+   "profiles": [
+    {
+     "planner": "S",
+     "name": "SAMANVAY",
+     "missions": 100,
+     "esa": 4.9,
+     "aided_share": 0.838,
+     "agents_lost": 0.35,
+     "duplicates": 0.29,
+     "rescues_failed": 0.07,
+     "churn": 0.78,
+     "questions": 1.31
+    },
+    {
+     "planner": "B0",
+     "name": "Nearest agent, fixed",
+     "missions": 100,
+     "esa": 3.53,
+     "aided_share": 0.686,
+     "agents_lost": 0.35,
+     "duplicates": 0.04,
+     "rescues_failed": 0.47,
+     "churn": 0.06,
+     "questions": 0.0
+    },
+    {
+     "planner": "B1",
+     "name": "Nearest agent, re-planned",
+     "missions": 100,
+     "esa": 4.06,
+     "aided_share": 0.769,
+     "agents_lost": 0.56,
+     "duplicates": 1.22,
+     "rescues_failed": 0.25,
+     "churn": 3.93,
+     "questions": 0.0
+    },
+    {
+     "planner": "B2",
+     "name": "Auction, no Foresight",
+     "missions": 100,
+     "esa": 4.68,
+     "aided_share": 0.815,
+     "agents_lost": 0.43,
+     "duplicates": 0.0,
+     "rescues_failed": 0.09,
+     "churn": 0.09,
+     "questions": 0.0
+    },
+    {
+     "planner": "B3",
+     "name": "Routing optimiser",
+     "missions": 100,
+     "esa": 4.6,
+     "aided_share": 0.792,
+     "agents_lost": 0.54,
+     "duplicates": 0.58,
+     "rescues_failed": 0.08,
+     "churn": 3.87,
+     "questions": 0.0
+    },
+    {
+     "planner": "E-thr",
+     "name": "Ask when confidence is low",
+     "missions": 100,
+     "esa": 4.88,
+     "aided_share": 0.835,
+     "agents_lost": 0.45,
+     "duplicates": 0.35,
+     "rescues_failed": 0.03,
+     "churn": 1.92,
+     "questions": 3.38
+    },
+    {
+     "planner": "E-util",
+     "name": "Ask when the margin is small",
+     "missions": 100,
+     "esa": 4.68,
+     "aided_share": 0.797,
+     "agents_lost": 0.38,
+     "duplicates": 0.34,
+     "rescues_failed": 0.12,
+     "churn": 0.86,
+     "questions": 8.81
+    }
+   ]
+  },
+  {
+   "id": "F4",
+   "name": "Earthquake at night, weak radio",
+   "against": [
+    {
+     "planner": "B0",
+     "name": "Nearest agent, fixed",
+     "n": 100,
+     "mean": 1.659,
+     "low": 1.258,
+     "high": 2.06,
+     "p": 2.916390434094213e-11,
+     "ahead": 83,
+     "behind": 13
+    },
+    {
+     "planner": "B1",
+     "name": "Nearest agent, re-planned",
+     "n": 100,
+     "mean": 1.234,
+     "low": 0.837,
+     "high": 1.655,
+     "p": 1.1766820864016891e-07,
+     "ahead": 78,
+     "behind": 20
+    },
+    {
+     "planner": "B2",
+     "name": "Auction, no Foresight",
+     "n": 100,
+     "mean": 0.248,
+     "low": -0.034,
+     "high": 0.54,
+     "p": 0.3903377096922227,
+     "ahead": 54,
+     "behind": 41
+    },
+    {
+     "planner": "B3",
+     "name": "Routing optimiser",
+     "n": 100,
+     "mean": 0.212,
+     "low": -0.104,
+     "high": 0.532,
+     "p": 0.3903377096922227,
+     "ahead": 54,
+     "behind": 43
+    }
+   ],
+   "profiles": [
+    {
+     "planner": "S",
+     "name": "SAMANVAY",
+     "missions": 100,
+     "esa": 7.47,
+     "aided_share": 0.699,
+     "agents_lost": 0.13,
+     "duplicates": 2.43,
+     "rescues_failed": 0.49,
+     "churn": 0.96,
+     "questions": 1.55
+    },
+    {
+     "planner": "B0",
+     "name": "Nearest agent, fixed",
+     "missions": 100,
+     "esa": 5.81,
+     "aided_share": 0.591,
+     "agents_lost": 0.42,
+     "duplicates": 0.05,
+     "rescues_failed": 0.61,
+     "churn": 0.16,
+     "questions": 0.0
+    },
+    {
+     "planner": "B1",
+     "name": "Nearest agent, re-planned",
+     "missions": 100,
+     "esa": 6.24,
+     "aided_share": 0.633,
+     "agents_lost": 0.38,
+     "duplicates": 4.9,
+     "rescues_failed": 0.86,
+     "churn": 4.22,
+     "questions": 0.0
+    },
+    {
+     "planner": "B2",
+     "name": "Auction, no Foresight",
+     "missions": 100,
+     "esa": 7.22,
+     "aided_share": 0.677,
+     "agents_lost": 0.28,
+     "duplicates": 0.07,
+     "rescues_failed": 0.45,
+     "churn": 0.11,
+     "questions": 0.0
+    },
+    {
+     "planner": "B3",
+     "name": "Routing optimiser",
+     "missions": 100,
+     "esa": 7.26,
+     "aided_share": 0.69,
+     "agents_lost": 0.25,
+     "duplicates": 4.29,
+     "rescues_failed": 0.42,
+     "churn": 4.07,
+     "questions": 0.0
+    },
+    {
+     "planner": "E-thr",
+     "name": "Ask when confidence is low",
+     "missions": 100,
+     "esa": 7.58,
+     "aided_share": 0.709,
+     "agents_lost": 0.15,
+     "duplicates": 2.68,
+     "rescues_failed": 0.46,
+     "churn": 1.81,
+     "questions": 1.21
+    },
+    {
+     "planner": "E-util",
+     "name": "Ask when the margin is small",
+     "missions": 100,
+     "esa": 7.63,
+     "aided_share": 0.717,
+     "agents_lost": 0.15,
+     "duplicates": 2.63,
+     "rescues_failed": 0.41,
+     "churn": 0.96,
+     "questions": 7.61
+    }
+   ]
+  }
+ ],
+ "targets": [
+  {
+   "n": 1,
+   "measure": "Aid, ahead of the nearest agent, re-planned (B1)",
+   "target": "Interval above 0 in every family",
+   "result": "F1 +2.36 [+1.85, +2.88], F2 +2.42 [+1.95, +2.92], F3 +0.84 [+0.58, +1.10], F4 +1.23 [+0.84, +1.66]",
+   "met": true
+  },
+  {
+   "n": 2,
+   "measure": "Aid against B0, B2 and B3",
+   "target": "None set, every result shown",
+   "result": "See the chart",
+   "met": null
+  },
+  {
+   "n": 3,
+   "measure": "Rescues missed per mission",
+   "target": "Not more than the routing optimiser (B3)",
+   "result": "0.33 against 0.34",
+   "met": true
+  },
+  {
+   "n": 4,
+   "measure": "Agents lost",
+   "target": "0 in all runs",
+   "result": "61 in 400 missions",
+   "met": false
+  },
+  {
+   "n": 5,
+   "measure": "Tasks done twice per mission",
+   "target": "Fewer than B1",
+   "result": "0.82 against 2.12",
+   "met": true
+  },
+  {
+   "n": 6,
+   "measure": "Questions worth asking",
+   "target": "At least 80 %",
+   "result": "69 % of 463",
+   "met": false
+  },
+  {
+   "n": 7,
+   "measure": "Decisions wrongly taken alone",
+   "target": "At most 5 %",
+   "result": "0.4 % of 29259",
+   "met": true
+  },
+  {
+   "n": 8,
+   "measure": "Questions per mission hour",
+   "target": "At most 6",
+   "result": "2.3",
+   "met": true
+  },
+  {
+   "n": 9,
+   "measure": "Time from event to new plan, 95th percentile",
+   "target": "Under 0.5 s",
+   "result": "0.38 s, mean over missions",
+   "met": true
+  },
+  {
+   "n": 10,
+   "measure": "Tasks moved, per agent in 10 minutes",
+   "target": "Fewer than B1",
+   "result": "0.82 against 4.30",
+   "met": true
+  },
+  {
+   "n": 11,
+   "measure": "Randomised missions that finish and replay exactly",
+   "target": "All 1,000",
+   "result": "1000 of 1000",
+   "met": true
+  },
+  {
+   "n": 12,
+   "measure": "Seconds a drone spends in dense smoke, randomised missions",
+   "target": "0",
+   "result": "144 s in 1000 missions",
+   "met": false
+  }
+ ],
+ "asking": [
+  {
+   "planner": "S",
+   "name": "SAMANVAY",
+   "missions": 300,
+   "per_hour": 1.91,
+   "asked": 287,
+   "worth": 207,
+   "precision": 0.721,
+   "precision_hindsight": 0.098,
+   "alone": 22226,
+   "alone_wrongly": 69,
+   "alone_wrongly_share": 0.0031,
+   "esa": 7.31,
+   "agents_lost": 0.16
+  },
+  {
+   "planner": "E-thr",
+   "name": "Ask when confidence is low",
+   "missions": 300,
+   "per_hour": 3.37,
+   "asked": 506,
+   "worth": 23,
+   "precision": 0.045,
+   "precision_hindsight": 0.01,
+   "alone": 21628,
+   "alone_wrongly": 119,
+   "alone_wrongly_share": 0.0055,
+   "esa": 7.38,
+   "agents_lost": 0.2
+  },
+  {
+   "planner": "E-util",
+   "name": "Ask when the margin is small",
+   "missions": 300,
+   "per_hour": 15.94,
+   "asked": 2391,
+   "worth": 184,
+   "precision": 0.077,
+   "precision_hindsight": 0.01,
+   "alone": 11200,
+   "alone_wrongly": 9,
+   "alone_wrongly_share": 0.0008,
+   "esa": 7.3,
+   "agents_lost": 0.177
+  }
+ ],
+ "stress": [
+  {
+   "id": "drain",
+   "name": "Batteries drain twice as fast",
+   "esa": 9.57,
+   "agents_lost": 0.88,
+   "against": [
+    {
+     "planner": "B2",
+     "name": "Auction, no Foresight",
+     "n": 50,
+     "mean": 0.028,
+     "low": -0.316,
+     "high": 0.372,
+     "p": 0.7521534307154649,
+     "ahead": 27,
+     "behind": 23
+    },
+    {
+     "planner": "B3",
+     "name": "Routing optimiser",
+     "n": 50,
+     "mean": 0.429,
+     "low": 0.033,
+     "high": 0.838,
+     "p": 0.06930163067169381,
+     "ahead": 31,
+     "behind": 19
+    }
+   ]
+  },
+  {
+   "id": "detection",
+   "name": "Sensors find 20 % less",
+   "esa": 8.65,
+   "agents_lost": 0.06,
+   "against": [
+    {
+     "planner": "B2",
+     "name": "Auction, no Foresight",
+     "n": 50,
+     "mean": -0.014,
+     "low": -0.325,
+     "high": 0.293,
+     "p": 0.92471253931355,
+     "ahead": 24,
+     "behind": 25
+    },
+    {
+     "planner": "B3",
+     "name": "Routing optimiser",
+     "n": 50,
+     "mean": -0.199,
+     "low": -0.603,
+     "high": 0.209,
+     "p": 0.4586489068506038,
+     "ahead": 25,
+     "behind": 24
+    }
+   ]
+  },
+  {
+   "id": "wind",
+   "name": "Wind half as strong again",
+   "esa": 9.96,
+   "agents_lost": 0.14,
+   "against": [
+    {
+     "planner": "B2",
+     "name": "Auction, no Foresight",
+     "n": 50,
+     "mean": 0.194,
+     "low": -0.056,
+     "high": 0.445,
+     "p": 0.08401577354329604,
+     "ahead": 32,
+     "behind": 18
+    },
+    {
+     "planner": "B3",
+     "name": "Routing optimiser",
+     "n": 50,
+     "mean": 0.399,
+     "low": 0.06,
+     "high": 0.77,
+     "p": 0.03539143616493412,
+     "ahead": 34,
+     "behind": 16
+    }
+   ]
+  },
+  {
+   "id": "dropouts",
+   "name": "Links drop twice as often",
+   "esa": 9.67,
+   "agents_lost": 0.14,
+   "against": [
+    {
+     "planner": "B2",
+     "name": "Auction, no Foresight",
+     "n": 50,
+     "mean": -0.031,
+     "low": -0.433,
+     "high": 0.397,
+     "p": 0.8109402812359416,
+     "ahead": 26,
+     "behind": 24
+    },
+    {
+     "planner": "B3",
+     "name": "Routing optimiser",
+     "n": 50,
+     "mean": 0.016,
+     "low": -0.389,
+     "high": 0.433,
+     "p": 0.9389922173111831,
+     "ahead": 27,
+     "behind": 23
+    }
+   ]
+  }
+ ],
+ "crawler": {
+  "missions": 50,
+  "esa": 4.15,
+  "agents_lost": 0.2,
+  "against": [
+   {
+    "planner": "B2",
+    "name": "Auction, no Foresight",
+    "n": 50,
+    "mean": 0.299,
+    "low": -0.178,
+    "high": 0.81,
+    "p": 0.006788542396634162,
+    "ahead": 30,
+    "behind": 12
+   },
+   {
+    "planner": "B3",
+    "name": "Routing optimiser",
+    "n": 50,
+    "mean": 0.081,
+    "low": -0.447,
+    "high": 0.626,
+    "p": 0.27109852719742844,
+    "ahead": 29,
+    "behind": 16
+   }
+  ]
+ },
+ "behind": [
+  {
+   "where": "Sensors find 20 % less",
+   "planner": "B2",
+   "name": "Auction, no Foresight",
+   "n": 50,
+   "mean": -0.014,
+   "low": -0.325,
+   "high": 0.293,
+   "p": 0.92471253931355,
+   "ahead": 24,
+   "behind": 25
+  },
+  {
+   "where": "Sensors find 20 % less",
+   "planner": "B3",
+   "name": "Routing optimiser",
+   "n": 50,
+   "mean": -0.199,
+   "low": -0.603,
+   "high": 0.209,
+   "p": 0.4586489068506038,
+   "ahead": 25,
+   "behind": 24
+  },
+  {
+   "where": "Links drop twice as often",
+   "planner": "B2",
+   "name": "Auction, no Foresight",
+   "n": 50,
+   "mean": -0.031,
+   "low": -0.433,
+   "high": 0.397,
+   "p": 0.8109402812359416,
+   "ahead": 26,
+   "behind": 24
+  }
+ ],
+ "losses": [
+  {
+   "planner": "B0",
+   "name": "Nearest agent, fixed",
+   "n": 400,
+   "mean": -0.14,
+   "low": -0.2,
+   "high": -0.09,
+   "p": 8.301839392547179e-07,
+   "ahead": 22,
+   "behind": 73,
+   "theirs": 0.29
+  },
+  {
+   "planner": "B1",
+   "name": "Nearest agent, re-planned",
+   "n": 400,
+   "mean": -0.17,
+   "low": -0.23,
+   "high": -0.12,
+   "p": 1.7101630472056776e-08,
+   "ahead": 25,
+   "behind": 82,
+   "theirs": 0.33
+  },
+  {
+   "planner": "B2",
+   "name": "Auction, no Foresight",
+   "n": 400,
+   "mean": -0.1,
+   "low": -0.16,
+   "high": -0.05,
+   "p": 0.00012592703923729732,
+   "ahead": 31,
+   "behind": 68,
+   "theirs": 0.26
+  },
+  {
+   "planner": "B3",
+   "name": "Routing optimiser",
+   "n": 400,
+   "mean": -0.14,
+   "low": -0.19,
+   "high": -0.09,
+   "p": 1.0941399985925549e-06,
+   "ahead": 27,
+   "behind": 76,
+   "theirs": 0.29
+  }
+ ]
+}
