@@ -1,0 +1,109 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Cell, Escalation } from "../types";
+import { clock, percent } from "../lib/format";
+import { ParetoChart } from "./ParetoChart";
+
+interface EscalationDialogProps {
+  escalation: Escalation;
+  t: number;
+  onChoose: (option: string) => void;
+  onPreview: (routes: Cell[][]) => void;
+}
+
+export function EscalationDialog({ escalation, t, onChoose, onPreview }: EscalationDialogProps) {
+  const { options, default_option_id } = escalation;
+  const [selected, setSelected] = useState(() =>
+    Math.max(
+      0,
+      options.findIndex((o) => o.id === default_option_id),
+    ),
+  );
+  const list = useRef<HTMLDivElement | null>(null);
+  const option = options[selected];
+
+  useEffect(() => list.current?.focus(), [escalation.escalation_id]);
+  useEffect(() => {
+    onPreview(option ? Object.values(option.routes) : []);
+    return () => onPreview([]);
+  }, [option, onPreview]);
+
+  const move = useCallback(
+    (by: number) => setSelected((i) => (i + by + options.length) % options.length),
+    [options.length],
+  );
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="question-title"
+      className="dialog absolute bottom-0 right-0 top-0 z-30 flex w-[34%] min-w-[480px] flex-col overflow-y-auto border-l border-rule-strong bg-surface p-5"
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 id="question-title" className="text-xl font-semibold text-attention">
+            {escalation.mission_at_risk ? "A rescue is at risk. Which plan?" : "More aid or less risk?"}
+          </h2>
+          <p className="mt-1 text-sm text-ink-2">{escalation.trigger_reason}</p>
+        </div>
+        <p className="shrink-0 text-right text-xs text-ink-3">
+          Default in
+          <span className="figure block text-2xl text-ink">{clock(escalation.deadline_t - t)}</span>
+        </p>
+      </div>
+      <div className="my-3 max-w-[520px]">
+        <ParetoChart options={options} selected={selected} onSelect={setSelected} />
+      </div>
+      <div
+        ref={list}
+        role="listbox"
+        tabIndex={0}
+        aria-label="Plans"
+        aria-activedescendant={option ? `option-${option.id}` : undefined}
+        className="border-y border-rule"
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") move(1);
+          else if (e.key === "ArrowUp") move(-1);
+          else if (e.key === "Enter" && option) onChoose(option.id);
+          else return;
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+      >
+        {options.map((o, i) => (
+          <div
+            key={o.id}
+            id={`option-${o.id}`}
+            role="option"
+            aria-selected={i === selected}
+            onClick={() => setSelected(i)}
+            className={`cursor-pointer border-b border-rule p-3 last:border-b-0 ${
+              i === selected ? "bg-surface-raised" : "hover:bg-surface-raised"
+            }`}
+          >
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-sm font-medium">
+                <span className="figure text-ink-3">{i + 1}</span> {o.title}
+                {o.is_default && <span className="font-normal text-ink-3"> (default)</span>}
+              </span>
+              <span className="whitespace-nowrap text-xs text-ink-3">
+                aid <span className="figure text-sm text-ink">{o.esa_mean.toFixed(2)}</span>, loss{" "}
+                <span className="figure text-sm text-ink">{percent(o.p_agent_loss)}</span>, rescue failure{" "}
+                <span className="figure text-sm text-ink">{percent(o.p_p1_fail)}</span>
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-ink-2">{o.tradeoff_summary}</p>
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 flex items-center justify-between gap-3">
+        <span className="text-xs text-ink-3">
+          Arrow keys move, Enter chooses. Routes of the marked plan are on the map.
+        </span>
+        <button type="button" className="button is-primary" onClick={() => option && onChoose(option.id)}>
+          Use plan {selected + 1}
+        </button>
+      </div>
+    </div>
+  );
+}

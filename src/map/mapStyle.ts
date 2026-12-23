@@ -1,12 +1,6 @@
 /**
- * Custom MapLibre Style from DESIGN.md tokens (Spec §3.3).
- *
- * Rules:
- * - NO stock themes.
- * - Flat muted tones: ground (#101215), landuse (#1B2025), water (#2E4A5A), roads (#3A424A).
- * - Buildings: fill-extrusion from zoom 15 with flat muted color (#2C3238).
- * - ZERO text layers and ZERO icon layers in the MapLibre style (no glyph/sprite network requests).
- * - Orientation labels are rendered via deck.gl TextLayer in IBM Plex Sans 12px using cached coordinates.
+ * MapLibre style from the DESIGN.md colours. It has no text or icon layers, so the map
+ * never asks the network for glyphs or sprites.
  */
 
 import type { StyleSpecification } from "maplibre-gl";
@@ -15,35 +9,29 @@ export interface PlaceLabel {
   name: string;
   coordinates: [number, number]; // [lon, lat]
   importance: "primary" | "secondary";
-  zoneId?: string;
 }
 
 export const MUMBAI_ORIENTATION_PLACES: PlaceLabel[] = [
-  { name: "Vile Parle West", coordinates: [72.8370, 19.1075], importance: "primary", zoneId: "vile_parle_west" },
-  { name: "Andheri", coordinates: [72.8464, 19.1197], importance: "primary", zoneId: "andheri" },
-  { name: "Bandra", coordinates: [72.8295, 19.0596], importance: "primary", zoneId: "bandra" },
-  { name: "Dharavi", coordinates: [72.8567, 19.0434], importance: "primary", zoneId: "dharavi" },
-  { name: "Colaba", coordinates: [72.8147, 18.9067], importance: "primary", zoneId: "colaba" },
+  { name: "Vile Parle West", coordinates: [72.837, 19.1075], importance: "primary" },
+  { name: "Andheri", coordinates: [72.8464, 19.1197], importance: "primary" },
+  { name: "Bandra", coordinates: [72.8295, 19.0596], importance: "primary" },
+  { name: "Dharavi", coordinates: [72.8567, 19.0434], importance: "primary" },
+  { name: "Colaba", coordinates: [72.8147, 18.9067], importance: "primary" },
   { name: "Dadar", coordinates: [72.8437, 19.0178], importance: "secondary" },
   { name: "Kurla", coordinates: [72.8797, 19.0657], importance: "secondary" },
   { name: "Worli", coordinates: [72.8181, 19.0134], importance: "secondary" },
   { name: "Chembur", coordinates: [72.8997, 19.0622], importance: "secondary" },
-  { name: "Juhu", coordinates: [72.8260, 19.0988], importance: "secondary" },
-  { name: "Santacruz", coordinates: [72.8400, 19.0800], importance: "secondary" },
-  { name: "Malad", coordinates: [72.8485, 19.1860], importance: "secondary" },
+  { name: "Juhu", coordinates: [72.826, 19.0988], importance: "secondary" },
+  { name: "Santacruz", coordinates: [72.84, 19.08], importance: "secondary" },
+  { name: "Malad", coordinates: [72.8485, 19.186], importance: "secondary" },
   { name: "Borivali", coordinates: [72.8566, 19.2288], importance: "secondary" },
-  { name: "Fort / CSMT", coordinates: [72.8347, 18.9398], importance: "secondary" },
+  { name: "Fort", coordinates: [72.8347, 18.9398], importance: "secondary" },
   { name: "Marine Drive", coordinates: [72.8236, 18.9438], importance: "secondary" },
 ];
 
-export function createMumbaiMapStyle(pmtilesUrl = "/mumbai.pmtiles"): StyleSpecification {
-  const origin = typeof window !== "undefined" && window.location.origin
-    ? window.location.origin
-    : "http://127.0.0.1:8000";
-
-  const absoluteTilesUrl = pmtilesUrl.startsWith("http")
-    ? pmtilesUrl
-    : `${origin}${pmtilesUrl.startsWith("/") ? "" : "/"}${pmtilesUrl}`;
+/** The basemap. Its buildings are left out of the frame, where the simulated blocks stand. */
+export function createMumbaiMapStyle(frame: [number, number][]): StyleSpecification {
+  const tiles = `${window.location.origin}/mumbai.pmtiles`;
 
   return {
     version: 8,
@@ -51,7 +39,7 @@ export function createMumbaiMapStyle(pmtilesUrl = "/mumbai.pmtiles"): StyleSpeci
     sources: {
       protomaps_mumbai: {
         type: "vector",
-        url: `pmtiles://${absoluteTilesUrl}`,
+        url: `pmtiles://${tiles}`,
         attribution: "© OpenStreetMap contributors (ODbL) · Protomaps",
       },
     },
@@ -117,6 +105,7 @@ export function createMumbaiMapStyle(pmtilesUrl = "/mumbai.pmtiles"): StyleSpeci
         type: "fill-extrusion",
         source: "protomaps_mumbai",
         "source-layer": "buildings",
+        filter: [">", ["distance", { type: "Polygon", coordinates: [frame] }], 0],
         minzoom: 15,
         paint: {
           "fill-extrusion-color": "#2C3238", // building token

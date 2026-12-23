@@ -1,0 +1,101 @@
+import type { MissionState, Scenario } from "../types";
+import { clock } from "../lib/format";
+
+export type Stage = "brief" | "operate" | "review";
+export const SPEEDS = [1, 2, 5, 10, 20];
+
+interface HeaderProps {
+  scenario: Scenario | null;
+  mission: MissionState | null;
+  t: number;
+  connected: boolean;
+  stage: Stage;
+  light: boolean;
+  onStage: (stage: Stage) => void;
+  onPlay: () => void;
+  onSpeed: (speed: number) => void;
+  onEnd: () => void;
+  onTheme: () => void;
+}
+
+export function Header({
+  scenario,
+  mission,
+  t,
+  connected,
+  stage,
+  light,
+  onStage,
+  onPlay,
+  onSpeed,
+  onEnd,
+  onTheme,
+}: HeaderProps) {
+  const phase = mission?.phase ?? "awaiting";
+  const active = phase === "running" || phase === "paused";
+  const open: Record<Stage, boolean> = { brief: true, operate: active || phase === "ended", review: phase === "ended" };
+  return (
+    <header className="flex h-10 shrink-0 items-center gap-6 border-b border-rule bg-surface px-3">
+      <h1 className="flex items-baseline gap-2 text-base font-semibold">
+        SAMANVAY
+        <span lang="hi" className="font-devanagari text-sm font-normal text-ink-3">
+          समन्वय
+        </span>
+      </h1>
+      <nav aria-label="Stage" className="flex gap-1">
+        {(["brief", "operate", "review"] as const).map((name) => (
+          <button
+            key={name}
+            type="button"
+            disabled={!open[name]}
+            aria-current={stage === name ? "page" : undefined}
+            onClick={() => onStage(name)}
+            className={`text-button ${stage === name ? "is-on" : ""}`}
+          >
+            {name.charAt(0).toUpperCase() + name.slice(1)}
+          </button>
+        ))}
+      </nav>
+      <div className="ml-auto flex items-center gap-4 text-xs text-ink-2">
+        {!connected && <span className="text-safety">Server not reachable. Reconnecting.</span>}
+        <span>
+          Scenario <span className="figure">{scenario?.scenario_id ?? "none"}</span>
+        </span>
+        {active || phase === "ended" ? (
+          <span className="figure text-base text-ink" aria-label="Mission clock">
+            {clock(t)}
+            <span className="text-xs text-ink-3"> / {clock(mission?.duration_s ?? 0)}</span>
+          </span>
+        ) : (
+          <span>Awaiting mission</span>
+        )}
+        {active && (
+          <>
+            <button type="button" className="button w-16" onClick={onPlay}>
+              {phase === "running" ? "Pause" : "Play"}
+            </button>
+            <span role="group" aria-label="Speed" className="flex">
+              {SPEEDS.map((speed) => (
+                <button
+                  key={speed}
+                  type="button"
+                  aria-pressed={mission?.speed === speed}
+                  onClick={() => onSpeed(speed)}
+                  className={`text-button figure ${mission?.speed === speed ? "is-on" : ""}`}
+                >
+                  {speed}×
+                </button>
+              ))}
+            </span>
+            <button type="button" className="button" onClick={onEnd}>
+              End mission
+            </button>
+          </>
+        )}
+        <button type="button" className="text-button" onClick={onTheme}>
+          {light ? "Dark" : "Light"}
+        </button>
+      </div>
+    </header>
+  );
+}

@@ -99,9 +99,7 @@ export function utm43NToLonLat(easting: number, northing: number): [number, numb
   const y = northing;
 
   const M = y / K0;
-  const mu =
-    M /
-    (A * (1 - E2 / 4 - (3 * E4) / 64 - (5 * E6) / 256));
+  const mu = M / (A * (1 - E2 / 4 - (3 * E4) / 64 - (5 * E6) / 256));
 
   const e1 = (1 - Math.sqrt(1 - E2)) / (1 + Math.sqrt(1 - E2));
   const J1 = (3 * e1) / 2 - (27 * Math.pow(e1, 3)) / 32;
@@ -109,12 +107,7 @@ export function utm43NToLonLat(easting: number, northing: number): [number, numb
   const J3 = (151 * Math.pow(e1, 3)) / 96;
   const J4 = (1097 * Math.pow(e1, 4)) / 512;
 
-  const fp =
-    mu +
-    J1 * Math.sin(2 * mu) +
-    J2 * Math.sin(4 * mu) +
-    J3 * Math.sin(6 * mu) +
-    J4 * Math.sin(8 * mu);
+  const fp = mu + J1 * Math.sin(2 * mu) + J2 * Math.sin(4 * mu) + J3 * Math.sin(6 * mu) + J4 * Math.sin(8 * mu);
 
   const sinFp = Math.sin(fp);
   const cosFp = Math.cos(fp);
@@ -131,8 +124,7 @@ export function utm43NToLonLat(easting: number, northing: number): [number, numb
     ((N1 * tanFp) / R1) *
       ((D * D) / 2 -
         ((5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * EP2) * Math.pow(D, 4)) / 24 +
-        ((61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * EP2 - 3 * C1 * C1) * Math.pow(D, 6)) /
-          720);
+        ((61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * EP2 - 3 * C1 * C1) * Math.pow(D, 6)) / 720);
 
   const lon =
     LON0_RAD +

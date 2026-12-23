@@ -4,32 +4,42 @@
 
 :root {
   --color-ground: #101215;
-  --color-surface: #161A1E;
-  --color-surface-raised: #1D2227;
-  --color-rule: #2A3036;
-  --color-rule-strong: #414A53;
-  --color-ink: #E8E6E1;
-  --color-ink-2: #A9ADB1;
-  --color-ink-3: #737A82;
-  --color-attention: #D8A24A;
-  --color-fact: #74B08C;
-  --color-policy: #8FA3B8;
-  --color-safety: #CE5F51;
+  --color-surface: #161a1e;
+  --color-surface-raised: #1d2227;
+  --color-rule: #2a3036;
+  --color-rule-strong: #414a53;
+  --color-ink: #e8e6e1;
+  --color-ink-2: #a9adb1;
+  --color-ink-3: #8a9199;
+  --color-attention: #d8a24a;
+  --color-fact: #74b08c;
+  --color-policy: #8fa3b8;
+  --color-safety: #db7163;
+  --agent-scout-1: #b7c4cf;
+  --agent-scout-2: #c9b99a;
+  --agent-cargo-1: #9fbfa8;
+  --agent-rover-1: #bfa3a0;
+  --agent-relay-1: #a8b0b8;
 }
 
 [data-theme="light"] {
-  --color-ground: #F3F1EC;
-  --color-surface: #FFFFFF;
-  --color-surface-raised: #E8E5DF;
-  --color-rule: #D5D1C9;
-  --color-rule-strong: #A8A297;
-  --color-ink: #15181B;
-  --color-ink-2: #484E55;
-  --color-ink-3: #7A818A;
-  --color-attention: #8A5F10;
-  --color-fact: #2E6B46;
+  --color-ground: #f3f1ec;
+  --color-surface: #ffffff;
+  --color-surface-raised: #e8e5df;
+  --color-rule: #d5d1c9;
+  --color-rule-strong: #a8a297;
+  --color-ink: #15181b;
+  --color-ink-2: #484e55;
+  --color-ink-3: #5f666e;
+  --color-attention: #8a5f10;
+  --color-fact: #2e6b46;
   --color-policy: #486178;
-  --color-safety: #962E22;
+  --color-safety: #962e22;
+  --agent-scout-1: #3f5566;
+  --agent-scout-2: #6b5626;
+  --agent-cargo-1: #35603f;
+  --agent-rover-1: #7a4540;
+  --agent-relay-1: #4b545d;
 }
 
 * {
@@ -37,7 +47,9 @@
   box-shadow: none !important; /* shadow-none */
 }
 
-html, body, #root {
+html,
+body,
+#root {
   height: 100%;
   width: 100%;
   margin: 0;
@@ -51,8 +63,69 @@ html, body, #root {
   -webkit-font-smoothing: antialiased;
 }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
+@layer components {
+  /* Every number, identifier and hash */
+  .figure {
+    font-family: "IBM Plex Mono", monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  .button {
+    @apply whitespace-nowrap border border-rule-strong bg-surface-raised px-2 py-0.5 text-xs text-ink;
+    transition: border-color 120ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  .button:hover:not(:disabled) {
+    @apply border-attention;
+  }
+  .button.is-primary {
+    @apply border-attention px-3 py-1.5 text-sm font-medium;
+  }
+  .text-button {
+    @apply whitespace-nowrap px-1.5 py-0.5 text-xs text-ink-2;
+  }
+  .text-button:hover:not(:disabled) {
+    @apply text-ink;
+  }
+  .text-button.is-on {
+    @apply font-medium text-ink underline underline-offset-4;
+  }
+  .button:disabled,
+  .text-button:disabled {
+    @apply cursor-not-allowed text-ink-3 opacity-60;
+  }
+  .field {
+    @apply border border-rule-strong bg-ground text-ink;
+  }
+  .panel-head {
+    @apply flex items-baseline justify-between gap-2 px-3 py-1.5 text-sm font-medium;
+  }
+  .table th {
+    @apply border-b border-rule-strong py-1 pr-3 text-left font-normal text-ink-3;
+  }
+  .table td {
+    @apply border-b border-rule py-1.5 pr-3 text-ink-2;
+  }
+  .table th.text-right,
+  .table td.text-right {
+    text-align: right;
+  }
+  .dialog {
+    animation: appear 150ms cubic-bezier(0.2, 0, 0, 1);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* Custom flat scrollbar */

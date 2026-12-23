@@ -1,492 +1,218 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Header } from "./components/Header";
-import { KPILine } from "./components/KPILine";
-import { MissionMap } from "./components/MissionMap";
-import { AgentRoster } from "./components/AgentRoster";
-import { ForesightFanChart } from "./components/ForesightFanChart";
-import { DecisionLog } from "./components/DecisionLog";
-import { CommsQueueView } from "./components/CommsQueueView";
-import { EventInjectionRow } from "./components/EventInjectionRow";
-import { CommandLine } from "./components/CommandLine";
-import { EscalationModal } from "./components/EscalationModal";
-import { BriefStage, PolicySettings } from "./components/BriefStage";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { Cell, Frame, MapAction } from "./types";
+import { useConsole } from "./lib/useConsole";
+import { clock } from "./lib/format";
+import { AgentTable } from "./components/AgentTable";
+import { BriefStage } from "./components/BriefStage";
+import { CommsQueue } from "./components/CommsQueue";
+import { ControlRow } from "./components/ControlRow";
+import { EscalationDialog } from "./components/EscalationDialog";
+import { ForesightChart } from "./components/ForesightChart";
+import { Header, SPEEDS, type Stage } from "./components/Header";
+import { KpiLine } from "./components/KpiLine";
+import { MapPanel } from "./components/MapPanel";
+import { MissionLog } from "./components/MissionLog";
 import { ReviewStage } from "./components/ReviewStage";
-import {
-  AgentState,
-  CommsPayload,
-  DecisionRecord,
-  DetectionItem,
-  EscalationPayload,
-  Forecast,
-  KPIData,
-  Task,
-} from "./types";
 
-interface HistoryTick {
-  t: number;
-  agents: Record<string, AgentState>;
-  tasks: Record<string, Task>;
-  plume: number[][];
-  beliefHeatmap: number[][];
-  detections: DetectionItem[];
-  radioEdges: [string, string][];
-  kpis: KPIData;
+const TRAIL_S = 20;
+const STAGE_OF = {
+  awaiting: "brief",
+  proposed: "brief",
+  running: "operate",
+  paused: "operate",
+  ended: "review",
+} as const;
+
+function trailsAt(history: Frame[], t: number): Record<string, Cell[]> {
+  const recent = history.filter((f) => f.t <= t && f.t >= t - TRAIL_S);
+  const trails: Record<string, Cell[]> = {};
+  for (const frame of recent) {
+    for (const agent of Object.values(frame.agents)) (trails[agent.id] ??= []).push(agent.pos);
+  }
+  return trails;
 }
 
-const INITIAL_AGENTS: Record<string, AgentState> = {
-  S1: { id: "S1", type: "uav_scout", alt_band: 1, pos: [10, 10], battery: 98, drain_rate_est: 0.1, reserve_required: 15, status: "idle", connected: true, last_heard_t: 0, payload: { capacity: 1, carrying: [] }, route: [], queue: [] },
-  S2: { id: "S2", type: "uav_scout", alt_band: 1, pos: [50, 10], battery: 96, drain_rate_est: 0.1, reserve_required: 15, status: "idle", connected: true, last_heard_t: 0, payload: { capacity: 1, carrying: [] }, route: [], queue: [] },
-  D1: { id: "D1", type: "uav_cargo", alt_band: 2, pos: [20, 20], battery: 100, drain_rate_est: 0.15, reserve_required: 20, status: "idle", connected: true, last_heard_t: 0, payload: { capacity: 2, carrying: ["medkit", "medkit"] }, route: [], queue: [] },
-  D2: { id: "D2", type: "uav_cargo", alt_band: 2, pos: [40, 20], battery: 100, drain_rate_est: 0.15, reserve_required: 20, status: "idle", connected: true, last_heard_t: 0, payload: { capacity: 2, carrying: ["medkit", "medkit"] }, route: [], queue: [] },
-  R1: { id: "R1", type: "ugv_rover", alt_band: 0, pos: [14, 8], battery: 100, drain_rate_est: 0.05, reserve_required: 10, status: "idle", connected: true, last_heard_t: 0, payload: { capacity: 4, carrying: ["heavy_gear"] }, route: [], queue: [] },
-};
-
-export const App: React.FC = () => {
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
-  const urlParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
-  const initialStage = (urlParams?.get("stage") as "brief" | "operate" | "review") || "brief";
-  const [activeStage, setActiveStage] = useState<"brief" | "operate" | "review">(initialStage);
-  const [missionConfirmed, setMissionConfirmed] = useState(initialStage === "operate" || initialStage === "review");
-  const [judgeMode, setJudgeMode] = useState(false);
-  const [isRunning, setIsRunning] = useState(false);
-  const [speed, setSpeed] = useState(1);
-
-  const [scenarioId, setScenarioId] = useState("VileParle_W_001");
-  const [seed, setSeed] = useState(42);
-  const [simTime, setSimTime] = useState(0);
-  const [gridSize, setGridSize] = useState<[number, number]>([64, 48]);
-  const [terrain, setTerrain] = useState<string[][]>([]);
-  const [plume, setPlume] = useState<number[][]>([]);
-  const [beliefHeatmap, setBeliefHeatmap] = useState<number[][]>([]);
-  const [wind, setWind] = useState<{ deg: number; mps: number }>({ deg: 225, mps: 4.5 });
-
-  const [agents, setAgents] = useState<Record<string, AgentState>>(INITIAL_AGENTS);
-  const [, setTasks] = useState<Record<string, Task>>({});
-  const [detections, setDetections] = useState<DetectionItem[]>([]);
-  const [radioEdges, setRadioEdges] = useState<[string, string][]>([]);
-  const [forecast, setForecast] = useState<Forecast | null>(null);
-  const [decisions, setDecisions] = useState<DecisionRecord[]>([]);
-  const [activeEscalation, setActiveEscalation] = useState<EscalationPayload | null>(null);
-  const [comms, setComms] = useState<CommsPayload>({ t: 0, budget_remaining: 100, queue: [], sent_this_tick: [] });
-  const [kpis, setKpis] = useState<KPIData>({
-    expected_aid: 0,
-    survivors_aided: 0,
-    p1_at_risk: 0,
-    tti_s: null,
-    escalations_per_hour: 0,
-    agents_lost: 0,
-  });
-
-  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
-  const [selectedRecordId, setSelectedRecordId] = useState<number | null>(null);
-  const [focusTargetCell, setFocusTargetCell] = useState<[number, number] | null>(null);
-  const [previewPlanRoutes, setPreviewPlanRoutes] = useState<[number, number][][] | null>(null);
-  const [lastMission, setLastMission] = useState<string | null>(null);
-
-  // Time scrubber state for Operate review (last 5 minutes)
-  const historyTicksRef = useRef<HistoryTick[]>([]);
-  const [scrubIndex, setScrubIndex] = useState<number | null>(null);
-
-  const wsRef = useRef<WebSocket | null>(null);
-  const [wsConnected, setWsConnected] = useState(false);
+export function App() {
+  const { state, send, clearNotice } = useConsole();
+  const { scenario, mission, history, decisions, events, escalation } = state;
+  const phase = mission?.phase ?? "awaiting";
+  const [stage, setStage] = useState<Stage>("brief");
+  const [light, setLight] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [record, setRecord] = useState<number | null>(null);
+  const [focus, setFocus] = useState<Cell | null>(null);
+  const [preview, setPreview] = useState<Cell[][]>([]);
+  const [action, setAction] = useState<MapAction | null>(null);
+  const [backTo, setBackTo] = useState<number | null>(null);
 
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-  }, [theme]);
+    document.documentElement.dataset.theme = light ? "light" : "dark";
+  }, [light]);
 
-  const plumeRef = useRef(plume);
-  const beliefHeatmapRef = useRef(beliefHeatmap);
+  const stageOfPhase = STAGE_OF[phase];
   useEffect(() => {
-    plumeRef.current = plume;
-  }, [plume]);
+    setStage(stageOfPhase);
+    if (stageOfPhase === "brief") {
+      setSelected(null);
+      setRecord(null);
+      setFocus(null);
+      setAction(null);
+    }
+  }, [stageOfPhase, scenario]);
   useEffect(() => {
-    beliefHeatmapRef.current = beliefHeatmap;
-  }, [beliefHeatmap]);
+    if (phase !== "paused") setBackTo(null);
+  }, [phase]);
 
-  // Connect to backend WebSocket at 127.0.0.1:8000
+  const togglePlay = useCallback(
+    () => send({ type: "SIM_CONTROL", action: phase === "running" ? "pause" : "play" }),
+    [phase, send],
+  );
   useEffect(() => {
-    let disposed = false;
-    let retryTimer: ReturnType<typeof setTimeout> | undefined;
-
-    const connect = () => {
-      const ws = new WebSocket("ws://127.0.0.1:8000/ws");
-      wsRef.current = ws;
-
-      ws.onopen = () => setWsConnected(true);
-      ws.onclose = () => {
-        setWsConnected(false);
-        if (!disposed) retryTimer = setTimeout(connect, 1500);
-      };
-
-      ws.onmessage = (event) => {
-        try {
-          const msg = JSON.parse(event.data);
-          if (msg.type === "SNAPSHOT") {
-            const p = msg.payload;
-            setScenarioId(p.scenario_id);
-            setSimTime(p.t);
-            setGridSize(p.grid_size);
-            setTerrain(p.terrain);
-            setAgents(p.agents);
-            setTasks(p.tasks);
-            setPlume(p.plume);
-            setBeliefHeatmap(p.belief_heatmap);
-            setDetections(p.detections);
-            setRadioEdges(p.radio_edges);
-            setDecisions([]);
-            historyTicksRef.current = [];
-            setScrubIndex(null);
-          } else if (msg.type === "TICK") {
-            const p = msg.payload;
-            setSimTime(p.t);
-            setAgents(p.agents);
-            setTasks(p.tasks);
-            setKpis(p.kpis);
-            if (p.terrain) setTerrain(p.terrain);
-            if (p.wind) setWind(p.wind);
-            if (p.plume) setPlume(p.plume);
-            if (p.belief_heatmap) setBeliefHeatmap(p.belief_heatmap);
-            setRadioEdges(p.radio_edges);
-            setDetections(p.detections);
-
-            // Record to time scrubber history ring buffer (last 300s = 5 min)
-            historyTicksRef.current.push({
-              t: p.t,
-              agents: p.agents,
-              tasks: p.tasks,
-              plume: p.plume || plumeRef.current,
-              beliefHeatmap: p.belief_heatmap || beliefHeatmapRef.current,
-              detections: p.detections,
-              radioEdges: p.radio_edges,
-              kpis: p.kpis,
-            });
-            const minT = p.t - 300;
-            while (historyTicksRef.current.length > 1 && historyTicksRef.current[0] && historyTicksRef.current[0].t < minT) {
-              historyTicksRef.current.shift();
-            }
-          } else if (msg.type === "FORECAST") {
-            setForecast(msg.payload);
-          } else if (msg.type === "DECISION") {
-            setDecisions((prev) => [...prev, msg.payload]);
-          } else if (msg.type === "ESCALATION") {
-            setActiveEscalation(msg.payload);
-          } else if (msg.type === "COMMS") {
-            setComms(msg.payload);
-          }
-        } catch {
-          // Ignore unparseable frames
-        }
-      };
-    };
-
-    connect();
-
-    return () => {
-      disposed = true;
-      clearTimeout(retryTimer);
-      wsRef.current?.close();
-    };
-  }, []);
-
-  /** Send a message to the server */
-  const send = (msg: Record<string, unknown>): boolean => {
-    const ws = wsRef.current;
-    if (!ws || ws.readyState !== WebSocket.OPEN) {
-      console.warn("[samanvay] WebSocket not connected; dropped message", msg);
-      return false;
-    }
-    ws.send(JSON.stringify(msg));
-    return true;
-  };
-
-  const handleTogglePlay = () => {
-    const next = !isRunning;
-    setIsRunning(next);
-    if (next) {
-      // Resuming live
-      setScrubIndex(null);
-    }
-    send({ type: "SIM_CONTROL", action: next ? "play" : "pause" });
-  };
-
-  const handleSetSpeed = (s: number) => {
-    setSpeed(s);
-    send({ type: "SIM_CONTROL", action: "speed", speed: s });
-  };
-
-  const handleMissionSubmit = (text: string) => {
-    setLastMission(text);
-    setMissionConfirmed(true);
-    setIsRunning(true);
-    setScrubIndex(null);
-    send({ type: "MISSION_SUBMIT", objective: text });
-  };
-
-  const handlePolicyPresetChange = (preset: "cautious" | "balanced" | "aggressive") => {
-    send({
-      type: "POLICY_SET",
-      preset,
-    });
-  };
-
-  const handleLaunchMissionFromBrief = (text: string, policy: PolicySettings) => {
-    send({
-      type: "POLICY_SET",
-      preset: policy.preset,
-      policy,
-    });
-    handleMissionSubmit(text);
-    setActiveStage("operate");
-  };
-
-  const handleInjectEvent = (
-    eventType: string,
-    params?: Record<string, unknown>
-  ): void => {
-    send({
-      type: "INJECT_EVENT",
-      event_type: eventType,
-      origin: "operator_injected",
-      params: params || {},
-    });
-  };
-
-  const handleNoFlyPolygon = (polygon: [number, number][]) => {
-    send({
-      type: "SET_NO_FLY_POLYGON",
-      polygon,
-    });
-  };
-
-  const handleTaskOverride = (taskId: string, agentId: string) => {
-    send({
-      type: "TASK_OVERRIDE",
-      task_id: taskId,
-      agent_id: agentId,
-    });
-  };
-
-  const handleHoverEscalationOption = (optionId: string | null) => {
-    if (!optionId || !forecast?.candidates) {
-      setPreviewPlanRoutes(null);
-      return;
-    }
-    const cand = forecast.candidates.find((c) => c.plan_id === optionId);
-    if (cand && (cand as any).routes) {
-      setPreviewPlanRoutes(Object.values((cand as any).routes));
-    } else {
-      const routes = Object.values(agents)
-        .map((ag) => ag.route)
-        .filter((r): r is [number, number][] => Boolean(r && r.length > 0));
-      setPreviewPlanRoutes(routes);
-    }
-  };
-
-  const handleEscalationResponse = (chosenOption: string) => {
-    setActiveEscalation(null);
-    setPreviewPlanRoutes(null);
-    send({ type: "ESCALATION_RESPONSE", chosen_option: chosenOption });
-  };
-
-  const handleSelectDecisionRecord = (rec: DecisionRecord) => {
-    setSelectedRecordId(rec.id);
-    for (const agId of Object.keys(agents)) {
-      if (rec.explanation.includes(agId)) {
-        setSelectedAgentId(agId);
-        break;
-      }
-    }
-    const match = rec.explanation.match(/\[(\d+),\s*(\d+)\]/) || rec.explanation.match(/\((\d+),\s*(\d+)\)/);
-    if (match && match[1] && match[2]) {
-      setFocusTargetCell([parseInt(match[1], 10), parseInt(match[2], 10)]);
-    }
-  };
-
-  // Keyboard controls (Spec §5.11): Space to pause, 1-5 for speed, Esc to cancel
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setAction(null);
+        setSelected(null);
+        setFocus(null);
         return;
       }
-
-      if (e.key === " " || e.code === "Space") {
+      const typing = e.target instanceof HTMLElement && e.target.closest("input, textarea, select, button, a");
+      if (typing || e.ctrlKey || e.metaKey || e.altKey || stageOfPhase !== "operate") return;
+      const speed = SPEEDS[Number(e.key) - 1];
+      if (e.key === " ") {
         e.preventDefault();
-        handleTogglePlay();
-      } else if (e.key === "1") {
-        handleSetSpeed(1);
-      } else if (e.key === "2") {
-        handleSetSpeed(2);
-      } else if (e.key === "5") {
-        handleSetSpeed(5);
-      } else if (e.key === "Escape") {
-        setSelectedAgentId(null);
-        setSelectedRecordId(null);
-        setFocusTargetCell(null);
-      }
+        togglePlay();
+      } else if (speed !== undefined) send({ type: "SIM_CONTROL", action: "speed", speed });
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isRunning, speed, selectedAgentId]);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [send, stageOfPhase, togglePlay]);
 
-  // Active or scrubbed state
-  const isScrubbing = scrubIndex !== null && historyTicksRef.current[scrubIndex] !== undefined;
-  const scrubbedTick = isScrubbing ? historyTicksRef.current[scrubIndex!] : null;
-
-  const currentAgents = scrubbedTick ? scrubbedTick.agents : agents;
-  const currentPlume = scrubbedTick ? scrubbedTick.plume : plume;
-  const currentBelief = scrubbedTick ? scrubbedTick.beliefHeatmap : beliefHeatmap;
-  const currentDetections = scrubbedTick ? scrubbedTick.detections : detections;
-  const currentRadio = scrubbedTick ? scrubbedTick.radioEdges : radioEdges;
-  const currentKpis = scrubbedTick ? scrubbedTick.kpis : kpis;
-  const currentSimTime = scrubbedTick ? scrubbedTick.t : simTime;
-  const displayDecisions = scrubbedTick
-    ? decisions.filter((d) => d.t <= scrubbedTick.t)
-    : decisions;
+  const live = state.frame;
+  const frame = (backTo === null ? null : history.find((f) => f.t >= backTo)) ?? live;
+  const t = frame?.t ?? 0;
+  const trails = useMemo(() => trailsAt(history, t), [history, t]);
+  const reduced = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
+  const glideMs = reduced || phase !== "running" ? 0 : 900 / (mission?.speed ?? 1);
 
   return (
-    <div className="flex flex-col h-screen w-screen overflow-hidden bg-ground text-ink select-none font-sans">
-      {/* 40px Header with One-Line Stage Switch (Brief, Operate, Review) */}
+    <div className="flex h-screen flex-col overflow-hidden">
       <Header
-        scenarioId={scenarioId}
-        seed={seed}
-        simTime={currentSimTime}
-        isRunning={isRunning}
-        speed={speed}
-        theme={theme}
-        activeStage={activeStage}
-        missionConfirmed={missionConfirmed}
-        judgeMode={judgeMode}
-        onSelectStage={setActiveStage}
-        onTogglePlay={handleTogglePlay}
-        onSetSpeed={handleSetSpeed}
-        onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
-        onToggleJudgeMode={() => setJudgeMode((j) => !j)}
+        scenario={scenario}
+        mission={mission}
+        t={t}
+        connected={state.connected}
+        stage={stage}
+        light={light}
+        onStage={setStage}
+        onPlay={togglePlay}
+        onSpeed={(speed) => send({ type: "SIM_CONTROL", action: "speed", speed })}
+        onEnd={() => send({ type: "MISSION_END" })}
+        onTheme={() => setLight((l) => !l)}
       />
-
-      {/* 32px KPI Line */}
-      <KPILine kpis={currentKpis} />
-
-      {/* Time Scrubber Bar when Paused in Operate (Spec §5.10) */}
-      {activeStage === "operate" && !isRunning && historyTicksRef.current.length > 1 && (
-        <div className="h-8 border-b border-rule bg-surface px-4 flex items-center justify-between text-xs font-mono">
-          <div className="flex items-center space-x-3 text-ink-2">
-            <span className="text-attention font-bold">PAUSED</span>
-            <span className="text-ink-3">Review scrubber (last 5 min):</span>
-            <input
-              type="range"
-              min={0}
-              max={historyTicksRef.current.length - 1}
-              value={scrubIndex !== null ? scrubIndex : historyTicksRef.current.length - 1}
-              onChange={(e) => setScrubIndex(parseInt(e.target.value, 10))}
-              className="w-72 accent-attention"
-            />
-            <span className="text-ink font-semibold tabular-nums">
-              t = {currentSimTime.toFixed(1)}s ({displayDecisions.length} decisions)
-            </span>
-          </div>
-          <button
-            onClick={() => {
-              setScrubIndex(null);
-              handleTogglePlay();
-            }}
-            className="px-2 py-0.5 border border-rule hover:border-attention text-attention bg-surface-raised font-mono text-[11px]"
-          >
-            Resume live
-          </button>
-        </div>
-      )}
-
-      {/* Stage Views (Brief, Operate, Review) */}
-      {activeStage === "brief" && (
-        <BriefStage
-          scenarioId={scenarioId}
-          seed={seed}
-          agents={agents}
-          onLaunchMission={handleLaunchMissionFromBrief}
-          onPolicyPresetChange={handlePolicyPresetChange}
-          onSelectScenario={(fam, s) => {
-            setScenarioId(`${fam}_s${s.toString().padStart(4, "0")}`);
-            setSeed(s);
-          }}
-        />
-      )}
-
-      {activeStage === "operate" && (
+      {!scenario || !mission || !frame ? (
+        <main className="p-6 text-sm text-ink-2">
+          Waiting for the server. Start it with <span className="figure">python -m samanvay serve</span>.
+        </main>
+      ) : stage === "brief" ? (
         <>
-          {/* Main Console Split: 68% map, 32% right zone */}
-          <div className="flex-1 flex overflow-hidden min-h-0">
-            {/* Left: Map (68% width) */}
-            <div className="w-[68%] h-full">
-              <MissionMap
-                gridSize={gridSize}
-                terrain={terrain}
-                plume={currentPlume}
-                beliefHeatmap={currentBelief}
-                agents={currentAgents}
-                detections={currentDetections}
-                radioEdges={currentRadio}
-                forecast={forecast}
-                wind={wind}
-                activeEscalation={Boolean(activeEscalation)}
-                escalationTarget={
-                  activeEscalation ? [38, 14] : null
-                }
-                selectedAgentId={selectedAgentId}
-                onSelectAgent={setSelectedAgentId}
-                onInjectEvent={handleInjectEvent}
-                onNoFlyPolygon={handleNoFlyPolygon}
-                onTaskOverride={handleTaskOverride}
-                focusTargetCell={focusTargetCell}
-                previewPlanRoutes={previewPlanRoutes}
-              />
-            </div>
-
-            {/* Right: Vertical Stack (32% width) */}
-            <div className="w-[32%] h-full flex flex-col bg-surface overflow-hidden border-l border-rule">
-              <AgentRoster
-                agents={currentAgents}
-                selectedAgentId={selectedAgentId}
-                onSelectAgent={setSelectedAgentId}
-              />
-              <ForesightFanChart forecast={forecast} />
-              <DecisionLog
-                records={displayDecisions}
-                selectedRecordId={selectedRecordId}
-                onSelectRecord={handleSelectDecisionRecord}
-              />
-              <CommsQueueView comms={comms} />
-            </div>
-          </div>
-
-          {/* Bottom Controls */}
-          <div className="flex flex-col">
-            <EventInjectionRow
-              onInject={handleInjectEvent}
-              connected={wsConnected}
-            />
-            <CommandLine onSubmit={handleMissionSubmit} lastMission={lastMission} />
-          </div>
+          <BriefStage key={scenario.scenario_id} scenario={scenario} mission={mission} frame={frame} send={send} />
+          {state.notice && (
+            <p role="alert" className="border-t border-rule bg-surface px-6 py-2 text-sm text-safety">
+              {state.notice}
+            </p>
+          )}
         </>
-      )}
-
-      {activeStage === "review" && (
-        <ReviewStage
-          records={displayDecisions}
-          simTime={currentSimTime}
-        />
-      )}
-
-      {/* Escalation Modal */}
-      {activeEscalation && (
-        <EscalationModal
-          escalation={activeEscalation}
-          onSelectOption={handleEscalationResponse}
-          onHoverOption={handleHoverEscalationOption}
-        />
+      ) : stage === "review" ? (
+        <ReviewStage key={scenario.scenario_id} />
+      ) : (
+        <>
+          <KpiLine kpis={frame.kpis} />
+          {phase === "paused" && history.length > 1 && (
+            <div className="flex h-8 shrink-0 items-center gap-3 border-b border-rule bg-surface px-3 text-xs">
+              <label htmlFor="back" className="text-attention">
+                Paused. Look back
+              </label>
+              <input
+                id="back"
+                type="range"
+                className="w-80"
+                min={history[0]?.t ?? 0}
+                max={live?.t ?? 0}
+                step={1}
+                value={t}
+                onChange={(e) => setBackTo(Number(e.target.value))}
+              />
+              <span className="figure text-ink-2">{clock(t)}</span>
+              {backTo !== null && (
+                <button type="button" className="text-button" onClick={() => setBackTo(null)}>
+                  Back to now
+                </button>
+              )}
+            </div>
+          )}
+          <main className="relative flex min-h-0 flex-1">
+            <div className="h-full w-[66%] min-w-0">
+              <MapPanel
+                frame={frame}
+                scenario={scenario}
+                selected={selected}
+                trails={trails}
+                preview={preview}
+                focus={focus}
+                glideMs={glideMs}
+                action={action}
+                onAction={setAction}
+                onSelect={setSelected}
+                send={send}
+              />
+            </div>
+            <div className="flex h-full min-w-0 flex-1 flex-col border-l border-rule bg-surface">
+              <AgentTable frame={frame} selected={selected} onSelect={setSelected} />
+              <ForesightChart forecast={state.forecast} />
+              <MissionLog
+                decisions={backTo === null ? decisions : decisions.filter((d) => d.t <= t)}
+                events={backTo === null ? events : events.filter((e) => e.t <= t)}
+                selected={record}
+                onSelect={(d) => {
+                  setRecord(d.id);
+                  setSelected(d.agents[0] ?? null);
+                  setFocus(d.cells[0] ?? null);
+                }}
+                onEvent={(e) => {
+                  const cell = e.data.cell;
+                  setFocus(Array.isArray(cell) ? (cell as Cell) : null);
+                }}
+              />
+              <CommsQueue comms={state.comms} />
+            </div>
+            {escalation && (
+              <EscalationDialog
+                key={escalation.escalation_id}
+                escalation={escalation}
+                t={live?.t ?? 0}
+                onPreview={setPreview}
+                onChoose={(option) =>
+                  send({
+                    type: "ESCALATION_RESPONSE",
+                    escalation_id: escalation.escalation_id,
+                    chosen_option: option,
+                  })
+                }
+              />
+            )}
+          </main>
+          <ControlRow
+            frame={frame}
+            policy={mission.policy}
+            selected={selected}
+            action={action}
+            onAction={setAction}
+            notice={state.notice}
+            onDismiss={clearNotice}
+            send={send}
+          />
+        </>
       )}
     </div>
   );
-};
-
-export default App;
+}

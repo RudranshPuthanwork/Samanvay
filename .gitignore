@@ -14,7 +14,7 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
+/lib/
 lib64/
 parts/
 sdist/
@@ -70,3 +70,6 @@ Thumbs.db
 runs/
 recordings/
 *.replay.jsonl
+
+# Signing keys
+keys/

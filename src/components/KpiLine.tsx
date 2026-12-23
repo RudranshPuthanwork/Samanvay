@@ -1,0 +1,60 @@
+import type { KPIData } from "../types";
+import { clock } from "../lib/format";
+
+const NONE = "none yet";
+
+export function KpiLine({ kpis }: { kpis: KPIData }) {
+  const figures: { label: string; value: string; note?: string; alarm?: boolean; title: string }[] = [
+    {
+      label: "Expected aid",
+      value: kpis.expected_aid === null ? NONE : kpis.expected_aid.toFixed(2),
+      note: `achieved ${kpis.aid_achieved.toFixed(2)}`,
+      title:
+        "Aid already delivered plus the forecast mean for the plan in use. Earlier and more urgent aid counts more.",
+    },
+    { label: "Survivors aided", value: String(kpis.survivors_aided), title: "Confirmed by the agent that delivered" },
+    {
+      label: "Rescues at risk",
+      value: `${kpis.p1_at_risk} of ${kpis.p1_open}`,
+      alarm: kpis.p1_at_risk > 0,
+      title: "Open rescues whose forecast failure risk is above the commander's floor",
+    },
+    {
+      label: "Time to infeasibility",
+      value: kpis.tti_s === null ? "none" : clock(kpis.tti_s),
+      alarm: kpis.tti_s !== null && kpis.tti_s < 120,
+      title: "Time left before the plan in use is forecast to lose a rescue",
+    },
+    {
+      label: "Escalations",
+      value: String(kpis.escalations),
+      ...(kpis.escalations_per_hour === null ? {} : { note: `${kpis.escalations_per_hour.toFixed(1)} per hour` }),
+      title: "Questions put to the commander. The hourly rate appears after ten minutes.",
+    },
+    {
+      label: "Agents out of action",
+      value: String(kpis.agents_lost),
+      alarm: kpis.agents_lost > 0,
+      title: "Lost or failed",
+    },
+  ];
+  return (
+    <dl className="flex h-9 shrink-0 items-baseline divide-x divide-rule border-b border-rule bg-surface">
+      {figures.map(({ label, value, note, alarm, title }) => (
+        <div key={label} title={title} className="flex items-baseline gap-2 whitespace-nowrap px-3 leading-9">
+          <dt className="text-xs text-ink-3">{label}</dt>
+          <dd
+            className={
+              value === NONE || value === "none"
+                ? "text-sm leading-9 text-ink-2"
+                : `figure text-xl leading-9 ${alarm ? "text-safety" : ""}`
+            }
+          >
+            {value}
+          </dd>
+          {note && <dd className="figure text-xs text-ink-2">{note}</dd>}
+        </div>
+      ))}
+    </dl>
+  );
+}
