@@ -261,7 +261,7 @@ export function BriefStage(props: BriefStageProps) {
             layers={LAYERS}
             selected={null}
             trails={{}}
-            preview={[]}
+            preview={null}
             draft={[]}
             focus={null}
             picking={lab}

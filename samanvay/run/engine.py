@@ -115,6 +115,11 @@ class Engine:
     def running(self) -> bool:
         return self.mission.phase == "running" and not self.paused
 
+    @property
+    def pace(self) -> float:
+        """Simulated seconds per second. A person gets the full time to answer a question."""
+        return 1.0 if self.mission.escalations.active is not None else self.speed
+
     # ------------------------------------------------------------------ outgoing
 
     def state(self) -> MissionStateMessage:

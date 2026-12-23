@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Cell, ClientMessage, MapAction, MissionPlan } from "../types";
+import type { Cell, ClientMessage, MapAction, MissionPlan, Preview } from "../types";
 import { useConsole } from "../lib/useConsole";
 import { clock } from "../lib/format";
 import { type Link, planOf, writeLink } from "../lib/link";
@@ -40,7 +40,7 @@ export function Console({ transport, link, onRecordings }: ConsoleProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const [record, setRecord] = useState<number | null>(null);
   const [focus, setFocus] = useState<Cell | null>(null);
-  const [preview, setPreview] = useState<Cell[][]>([]);
+  const [preview, setPreview] = useState<Preview | null>(null);
   const [action, setAction] = useState<MapAction | null>(null);
   const [backTo, setBackTo] = useState<number | null>(null);
   const [keys, setKeys] = useState(false);

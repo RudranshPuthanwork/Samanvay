@@ -56,7 +56,7 @@ class LocalSession:
 
     def pace(self) -> float:
         """Seconds to the next step on the wall clock, or 0 when nothing is running."""
-        return 1.0 / self.engine.speed if self.engine.running else 0.0
+        return 1.0 / self.engine.pace if self.engine.running else 0.0
 
     def report(self) -> str:
         log = None if self._log is None else (self._log.name, verify(self._log))

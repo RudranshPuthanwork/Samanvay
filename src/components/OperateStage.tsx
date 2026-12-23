@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { Cell, ClientMessage, Frame, MapAction, MissionState, Scenario } from "../types";
+import type { Cell, ClientMessage, Frame, MapAction, MissionState, Preview, Scenario } from "../types";
 import type { ConsoleState } from "../lib/useConsole";
 import { AgentTable } from "./AgentTable";
 import { CommsQueue } from "./CommsQueue";
@@ -31,7 +31,7 @@ interface OperateStageProps {
   onRecord: (id: number) => void;
   focus: Cell | null;
   onFocus: (cell: Cell | null) => void;
-  preview: Cell[][];
+  preview: Preview | null;
   action: MapAction | null;
   onAction: (action: MapAction | null) => void;
   send: (message: ClientMessage) => void;

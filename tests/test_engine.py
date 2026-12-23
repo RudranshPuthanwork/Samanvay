@@ -71,3 +71,13 @@ def test_the_rival_faces_the_same_disaster_and_the_same_events() -> None:
         assert any(e.type.value == "AFTERSHOCK" and e.origin.value == "operator_injected" for e in mission.events)
     end = _ask(engine, type="MISSION_END")
     assert any(isinstance(m, MissionStateMessage) and m.payload.phase == "ended" for m in end)
+
+
+def test_a_question_slows_the_clock_to_normal():
+    engine = Engine("F1", 5, "vile_parle_west", n_rollouts=16)
+    engine.receive('{"type": "SIM_CONTROL", "action": "speed", "speed": 20}')
+    assert engine.pace == 20.0
+    engine.mission.escalations.active = object()  # type: ignore[assignment]
+    assert engine.pace == 1.0
+    engine.mission.escalations.active = None
+    assert engine.pace == 20.0

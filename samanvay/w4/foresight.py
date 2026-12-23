@@ -23,6 +23,7 @@ from samanvay.core.models import (
     DecisionClassification,
     Forecast,
     ForecastCandidate,
+    LossPoint,
     PairedDelta,
     PolicyConfig,
 )
@@ -31,6 +32,7 @@ from samanvay.w4.rollouts import Futures, simulate
 
 Floats = NDArray[np.float64]
 CONFIDENCE_THRESHOLD = 0.5  # Of the comparison rule E-thr
+MAX_LOSS_POINTS = 24  # Shown on the map, most frequent first
 BALANCED_RATE = 0.02  # Expected aid given up per point of agent-loss risk, for E-util
 
 
@@ -195,6 +197,10 @@ def run_foresight(
             summary=plan.summary,
             esa_samples=[round(float(v), 3) for v in out.aid[i]],
             routes={aid: s.route for aid, s in plan.schedules.items() if s.route},
+            losses=[
+                LossPoint(agent_id=aid, cell=cell, share=round(share, 4))
+                for aid, cell, share in sorted(out.loss_points[i], key=lambda point: (-point[2], point[0], point[1]))
+            ][:MAX_LOSS_POINTS],
             shed_tasks=plan.shed,
         )
         for i, plan in enumerate(plans)

@@ -10,7 +10,7 @@ import { contours } from "d3-contour";
 import type { Cell, Grid, MapProps } from "../types";
 import type { ZoneMeta } from "../utils/coordinates";
 import { damage, placeBuildings, transformerFor, useFootprints, useZones } from "../lib/zone";
-import { type Mark, agentMarks, searchPeak, routes, survivorMarks } from "../map/marks";
+import { type Mark, agentMarks, cross, searchPeak, routes, survivorMarks } from "../map/marks";
 import { MUMBAI_ORIENTATION_PLACES, createMumbaiMapStyle } from "../map/mapStyle";
 import {
   ATTENTION,
@@ -359,7 +359,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
         }),
       );
     }
-    if (layers.routes && preview.length === 0) {
+    if (layers.routes && preview === null) {
       const old = Object.values(frame.agents).filter((a) => a.ghost_route.length > 1);
       shown.push(
         line(
@@ -382,9 +382,16 @@ export function MumbaiMap(props: MumbaiMapProps) {
     shown.push(
       line(
         "preview",
-        preview.map((path) => ({ path })),
+        (preview?.routes ?? []).map((path) => ({ path })),
         (d) => d.path.map(centre),
         () => ATTENTION,
+        3,
+      ),
+      line(
+        "losses",
+        (preview?.losses ?? []).flatMap(({ cell }) => cross(cell).map((path) => ({ path }))),
+        (d) => d.path.map(centre),
+        () => SAFETY,
         3,
       ),
       line(

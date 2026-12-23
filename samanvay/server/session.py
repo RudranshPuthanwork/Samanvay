@@ -92,7 +92,7 @@ class Session:
                 self.engine.paused = True
                 problem = ErrorPayload(message="The mission stopped on an error. See the server log.")
                 self.broadcast([ErrorMessage(payload=problem), self.engine.state()])
-            await asyncio.sleep(max(0.0, 1.0 / self.engine.speed - (time.monotonic() - started)))
+            await asyncio.sleep(max(0.0, 1.0 / self.engine.pace - (time.monotonic() - started)))
 
     def _save(self, mission: Mission) -> str | None:
         """Write the signed log of a finished mission."""

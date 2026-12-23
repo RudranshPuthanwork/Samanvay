@@ -148,3 +148,17 @@ def test_a_failing_mission_is_always_escalated_even_under_a_policy() -> None:
 def test_a_dominated_plan_is_never_offered() -> None:
     verdict = classify(_compare((2.0, 0.0, 0.0), (3.0, 0.2, 0.0), (1.0, 0.4, 0.1)), PolicyConfig())
     assert 2 not in verdict.front
+
+
+def test_loss_points_say_where_the_risk_is():
+    """Every future with a lost agent shows up at a cell of that agent's planned route."""
+    from samanvay.run.article import _mission
+
+    _, belief, plans, forecast = _mission()
+    again = run_foresight(belief, plans, PolicyConfig(), 1, forecast.crn_seed)
+    for plan, candidate in zip(plans, again.candidates):
+        assert (candidate.p_agent_loss > 0) == bool(candidate.losses)
+        assert sum(point.share for point in candidate.losses) >= candidate.p_agent_loss - 1e-3
+        for point in candidate.losses:
+            route = plan.schedules[point.agent_id].route
+            assert min(max(abs(x - point.cell[0]), abs(y - point.cell[1])) for x, y in route) <= 1

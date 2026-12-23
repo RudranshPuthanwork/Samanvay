@@ -82,7 +82,7 @@ function Player({ transport }: { transport: Transport }) {
           layers={LAYERS}
           selected={null}
           trails={NONE}
-          preview={[]}
+          preview={null}
           draft={[]}
           focus={null}
           picking={false}

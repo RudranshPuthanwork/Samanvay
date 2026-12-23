@@ -254,6 +254,15 @@ class Event(BaseModel):
 # -----------------------------------------------------------------------------
 
 
+class LossPoint(BaseModel):
+    """Where an agent is lost in some of the futures of a plan."""
+
+    model_config = ConfigDict(frozen=True)
+    agent_id: str
+    cell: tuple[int, int]
+    share: float  # Of all futures
+
+
 class ForecastCandidate(BaseModel):
     model_config = ConfigDict(frozen=True)
     plan_id: str
@@ -266,6 +275,7 @@ class ForecastCandidate(BaseModel):
     summary: str = ""  # What this plan does differently, from its assignments
     esa_samples: list[float] = Field(default_factory=list)  # One value per rollout
     routes: dict[str, list[tuple[int, int]]] = Field(default_factory=dict)
+    losses: list[LossPoint] = Field(default_factory=list)
     shed_tasks: list[str] = Field(default_factory=list)
 
 
@@ -548,6 +558,7 @@ class EscalationOption(BaseModel):
     p_agent_loss_ci95: tuple[float, float]
     p_p1_fail: float
     routes: dict[str, list[tuple[int, int]]] = Field(default_factory=dict)
+    losses: list[LossPoint] = Field(default_factory=list)
     is_default: bool = False
 
 

@@ -13,6 +13,7 @@ ignored.
 """
 
 import math
+from collections import Counter
 from dataclasses import dataclass
 
 import numpy as np
@@ -66,6 +67,7 @@ class Outcomes:
     p1_failed: Floats
     p1_fail_by_task: list[dict[str, float]]  # One entry per plan
     failure_t: Floats  # Seconds until a plan's rescues become impossible, inf if never
+    loss_points: list[list[tuple[str, tuple[int, int], float]]]  # Per plan: agent, cell, share of futures
 
 
 class Futures:
@@ -281,6 +283,14 @@ def simulate(belief: BeliefState, plans: list[Plan], futures: Futures) -> Outcom
         going = ~(lost | stopped)[job_p, job_a] & (job_step[:, None] > steps)
         done_at = np.where(np.isinf(done_at) & going, late, done_at)
 
+    loss_points: list[list[tuple[str, tuple[int, int], float]]] = [[] for _ in plans]
+    where = Counter(
+        (int(p), int(a), int(xs[p, a, at_step[p, a, i]]), int(ys[p, a, at_step[p, a, i]]))
+        for p, a, i in np.argwhere(lost)
+    )
+    for (plan_i, agent_i, cell_x, cell_y), times in where.items():
+        loss_points[plan_i].append((ids[agent_i], (cell_x, cell_y), times / n))
+
     aid_total = np.zeros((n_plans, n))
     p1_failed = np.zeros((n_plans, n), dtype=bool)
     finds = {tid: _finds(belief.tasks[tid], belief, futures) for tid in {j[2] for j in jobs}}
@@ -305,4 +315,4 @@ def simulate(belief: BeliefState, plans: list[Plan], futures: Futures) -> Outcom
             gone = stop_t[p, owner[p, task.id]] if (p, task.id) in owner else np.zeros(n)
             when = np.where(failed, np.minimum(gone, max(0.0, deadline)), np.inf)
             failure_t[p] = np.minimum(failure_t[p], when)
-    return Outcomes(aid_total, lost.any(axis=1).astype(float), p1_failed.astype(float), by_task, failure_t)
+    return Outcomes(aid_total, lost.any(axis=1).astype(float), p1_failed.astype(float), by_task, failure_t, loss_points)

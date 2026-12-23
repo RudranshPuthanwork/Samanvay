@@ -96,3 +96,19 @@ function nearest(route: Cell[], pos: Cell): number {
 export function searchPeak(grid: number[][]): number {
   return grid.reduce((high, row) => Math.max(high, ...row.filter((v) => v < REPORTED)), BELIEF_FLOOR);
 }
+
+const CROSS = 0.6; // Half the width of the mark, in cells
+
+/** Two strokes over the cell where an agent is lost in some future. */
+export function cross([x, y]: Cell): [Cell[], Cell[]] {
+  return [
+    [
+      [x - CROSS, y - CROSS],
+      [x + CROSS, y + CROSS],
+    ],
+    [
+      [x - CROSS, y + CROSS],
+      [x + CROSS, y - CROSS],
+    ],
+  ];
+}

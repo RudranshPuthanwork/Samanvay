@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { contours } from "d3-contour";
 import type { Cell, Grid, MapProps, Pin } from "../types";
-import { agentMarks, searchPeak, routes, survivorMarks } from "../map/marks";
+import { agentMarks, cross, searchPeak, routes, survivorMarks } from "../map/marks";
 import { ATTENTION, GROUND, INK, INK_3, SAFETY, SMOKE_CLOSED, SMOKE_EDGE, TERRAIN, agentColour } from "../map/palette";
 import { drawSymbol } from "../map/symbols";
 
@@ -116,7 +116,7 @@ export function PlateMap(props: MapProps) {
       line(trail, agentColour(id), 1);
       ctx.globalAlpha = 1;
     }
-    if (layers.routes && preview.length === 0) {
+    if (layers.routes && preview === null) {
       for (const agent of Object.values(frame.agents)) {
         ctx.globalAlpha = 0.3;
         if (agent.ghost_route.length > 1) line(agent.ghost_route, agentColour(agent.id), 1);
@@ -124,7 +124,10 @@ export function PlateMap(props: MapProps) {
       }
       for (const { id, path } of routes({ frame, selected })) line(path, agentColour(id), 2, [6, 4]);
     }
-    for (const path of preview) line(path, ATTENTION, 2);
+    for (const path of preview?.routes ?? []) line(path, ATTENTION, 2);
+    for (const { cell } of preview?.losses ?? []) {
+      for (const stroke of cross(cell)) line(stroke, SAFETY, 2);
+    }
     if (draft.length > 0) {
       line([...draft, draft[0] ?? [0, 0]], SAFETY, 2);
       for (const corner of draft) {

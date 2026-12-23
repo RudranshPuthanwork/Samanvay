@@ -73,6 +73,7 @@ class EscalationManager:
                     p_agent_loss_ci95=c.p_agent_loss_ci95,
                     p_p1_fail=c.p_p1_fail,
                     routes=c.routes,
+                    losses=c.losses,
                     is_default=c.plan_id == default,
                 )
                 for c in front

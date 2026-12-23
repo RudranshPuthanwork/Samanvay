@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Cell, DecisionRecord, Frame, MapLayers, Rival, Scenario } from "../types";
+import type { Cell, DecisionRecord, Frame, MapLayers, Preview, Rival, Scenario } from "../types";
 import type { RacePoint } from "../lib/useConsole";
 import { TAG_COLOUR, clock, compass, unbroken } from "../lib/format";
 import { DivergenceChart } from "./DivergenceChart";
@@ -7,7 +7,6 @@ import { PlateMap } from "./PlateMap";
 
 const LAYERS: MapLayers = { belief: true, smoke: true, forecast: false, radio: false, routes: true };
 const NO_TRAILS = {};
-const NO_PATHS: Cell[][] = [];
 const nothing = () => undefined;
 const aboutRival = (planner: string) =>
   planner.startsWith("E-") ? "Asks a person by another rule." : "Never asks. Same routes, messages and shield.";
@@ -42,7 +41,7 @@ interface CompareStageProps {
   duration: number;
   decisions: DecisionRecord[];
   selected: string | null;
-  preview: Cell[][];
+  preview: Preview | null;
   draft: Cell[];
   picking: boolean;
   onCell: (cell: Cell) => void;
@@ -57,7 +56,7 @@ export function CompareStage(props: CompareStageProps) {
     marked === null ? null : (decisions.filter((d) => d.t <= marked && d.kind !== "RELAY_MOVE").at(-1) ?? null);
   const sides = [
     { name: scenario.planner_name, frame, preview, about: "Asks a person when the plans trade aid for risk." },
-    { name: rival.planner_name, frame: rival, preview: NO_PATHS, about: aboutRival(rival.planner) },
+    { name: rival.planner_name, frame: rival, preview: null, about: aboutRival(rival.planner) },
   ];
   return (
     <main className="flex min-h-0 flex-1 flex-col">

@@ -195,6 +195,19 @@ export interface DecisionRecord {
   hash: string;
 }
 
+/** Where an agent is lost in some of the futures of a plan. */
+export interface LossPoint {
+  agent_id: string;
+  cell: Cell;
+  share: number;
+}
+
+/** What the plan under discussion would do, drawn on the map. */
+export interface Preview {
+  routes: Cell[][];
+  losses: LossPoint[];
+}
+
 export interface ForecastCandidate {
   plan_id: string;
   esa_mean: number;
@@ -204,6 +217,7 @@ export interface ForecastCandidate {
   summary: string;
   esa_samples: number[];
   routes: Record<string, Cell[]>;
+  losses: LossPoint[];
 }
 
 export interface Forecast {
@@ -229,6 +243,7 @@ export interface EscalationOption {
   p_agent_loss_ci95: [number, number];
   p_p1_fail: number;
   routes: Record<string, Cell[]>;
+  losses: LossPoint[];
   is_default: boolean;
 }
 
@@ -361,7 +376,7 @@ export interface MapProps {
   layers: MapLayers;
   selected: string | null;
   trails: Record<string, Cell[]>;
-  preview: Cell[][];
+  preview: Preview | null;
   draft: Cell[];
   focus: Cell | null;
   picking: boolean;

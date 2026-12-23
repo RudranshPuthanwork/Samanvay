@@ -1,5 +1,15 @@
 import { Suspense, lazy, useState } from "react";
-import type { Cell, ClientMessage, Detection, Frame, MapAction, MapLayers, MapProps, Scenario } from "../types";
+import type {
+  Cell,
+  ClientMessage,
+  Detection,
+  Frame,
+  MapAction,
+  MapLayers,
+  MapProps,
+  Preview,
+  Scenario,
+} from "../types";
 import { agentName, compass, percent } from "../lib/format";
 import { PlateMap } from "./PlateMap";
 import type { Camera } from "./MumbaiMap";
@@ -35,7 +45,7 @@ interface MapPanelProps {
   scenario: Scenario;
   selected: string | null;
   trails: Record<string, Cell[]>;
-  preview: Cell[][];
+  preview: Preview | null;
   focus: Cell | null;
   glideMs: number;
   action: MapAction | null;

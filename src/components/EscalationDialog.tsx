@@ -1,13 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Cell, Escalation } from "../types";
-import { clock, percent, unbroken } from "../lib/format";
+import type { Escalation, LossPoint, Preview } from "../types";
+import { agentName, clock, percent, unbroken } from "../lib/format";
 import { ParetoChart } from "./ParetoChart";
+
+/** The agent that is lost in the largest share of the futures. */
+function mostLost(losses: LossPoint[]): string {
+  const shares = new Map<string, number>();
+  for (const { agent_id, share } of losses) shares.set(agent_id, (shares.get(agent_id) ?? 0) + share);
+  return [...shares].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+}
 
 interface EscalationDialogProps {
   escalation: Escalation;
   t: number;
   onChoose: (option: string) => void;
-  onPreview: (routes: Cell[][]) => void;
+  onPreview: (preview: Preview | null) => void;
 }
 
 export function EscalationDialog({ escalation, t, onChoose, onPreview }: EscalationDialogProps) {
@@ -23,8 +30,8 @@ export function EscalationDialog({ escalation, t, onChoose, onPreview }: Escalat
 
   useEffect(() => list.current?.focus(), [escalation.escalation_id]);
   useEffect(() => {
-    onPreview(option ? Object.values(option.routes) : []);
-    return () => onPreview([]);
+    onPreview(option ? { routes: Object.values(option.routes), losses: option.losses } : null);
+    return () => onPreview(null);
   }, [option, onPreview]);
 
   const move = useCallback(
@@ -49,6 +56,7 @@ export function EscalationDialog({ escalation, t, onChoose, onPreview }: Escalat
         <p className="shrink-0 text-right text-xs text-ink-3">
           Default in
           <span className="figure block text-2xl text-ink">{clock(escalation.deadline_t - t)}</span>
+          at normal speed
         </p>
       </div>
       <div className="my-3 max-w-[520px]">
@@ -98,7 +106,15 @@ export function EscalationDialog({ escalation, t, onChoose, onPreview }: Escalat
       </div>
       <div className="mt-4 flex items-center justify-between gap-3">
         <span className="text-xs text-ink-3">
-          Arrow keys move, Enter chooses. Routes of the marked plan are on the map.
+          Arrow keys move, Enter chooses. The map shows the routes of the marked plan
+          {option && option.losses.length > 0 && (
+            <>
+              {" "}
+              and, as red crosses, where an agent is lost in some of the futures. Most often it is{" "}
+              {agentName(mostLost(option.losses))}
+            </>
+          )}
+          .
         </span>
         <button type="button" className="button is-primary" onClick={() => option && onChoose(option.id)}>
           Use plan {selected + 1}
