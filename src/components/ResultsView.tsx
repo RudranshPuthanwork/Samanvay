@@ -6,14 +6,14 @@ const share = (value: number | null, digits = 0) =>
   value === null ? "none asked" : `${(100 * value).toFixed(digits)}\u00a0%`;
 
 const MET = {
-  true: ["met", "text-fact"],
-  false: ["missed", "text-safety"],
+  true: ["met", "!text-fact font-medium"],
+  false: ["missed", "!text-safety font-medium"],
   null: ["no target", "text-ink-3"],
 } as const;
 
 function How({ children }: { children: React.ReactNode }) {
   return (
-    <details className="mt-2 text-xs text-ink-2">
+    <details className="mt-3 text-sm text-ink-2">
       <summary className="cursor-pointer text-ink-3">How this was computed</summary>
       <p className="mt-1 max-w-[90ch]">{children}</p>
     </details>
@@ -31,17 +31,17 @@ export function ResultsView() {
   const missed = evidence.targets.filter((t) => t.met === false).length;
   const set = evidence.targets.filter((t) => t.met !== null).length;
   return (
-    <div className="max-w-[960px] space-y-8 pb-10">
+    <div className="max-w-[1240px] space-y-12 pb-10">
       <section>
-        <h2 className="text-2xl font-semibold">
+        <h2 className="text-3xl font-semibold">
           <span className="figure">{set - missed}</span> of <span className="figure">{set}</span> targets met
         </h2>
         <p className="mt-1 max-w-[90ch] text-sm text-ink-2">
           The targets were written down, and the planner frozen, before any of these{" "}
           <span className="figure">{evidence.missions.toLocaleString("en-IN")}</span> simulated missions ran.{" "}
           {evidence.errors === 0 ? "None stopped on an error." : `${evidence.errors} stopped on an error.`} Commit{" "}
-          <span className="figure">{evidence.commit.slice(0, 12)}</span>, registry{" "}
-          <span className="figure">{evidence.checksum}</span>.{" "}
+          <span className="code">{evidence.commit.slice(0, 12)}</span>, registry{" "}
+          <span className="code">{evidence.checksum}</span>.{" "}
           <a href="/evidence.csv" download className="underline underline-offset-2">
             Every mission as CSV
           </a>
@@ -62,7 +62,7 @@ export function ResultsView() {
                 <tr key={row.n} className="align-top">
                   <td>{row.measure}</td>
                   <td>{row.target}</td>
-                  <td className="figure text-xs">{row.result}</td>
+                  <td className="figure">{row.result}</td>
                   <td className={`whitespace-nowrap ${colour}`}>{word}</td>
                 </tr>
               );
@@ -72,7 +72,7 @@ export function ResultsView() {
       </section>
 
       <section>
-        <h2 className="text-base font-medium">Aid delivered, against four other planners</h2>
+        <h2 className="text-xl font-semibold">Aid delivered, against four other planners</h2>
         <p className="mb-2 mt-1 max-w-[90ch] text-sm text-ink-2">
           A grey bar crosses zero: the missions do not show a difference. A red one means the other planner did better.
         </p>
@@ -89,8 +89,8 @@ export function ResultsView() {
       </section>
 
       <section>
-        <h2 className="mb-2 text-base font-medium">Each planner, per mission</h2>
-        <table className="table w-full text-xs">
+        <h2 className="mb-2 text-xl font-semibold">Each planner, per mission</h2>
+        <table className="table w-full text-sm">
           <thead>
             <tr>
               <th>Planner</th>
@@ -128,8 +128,8 @@ export function ResultsView() {
       </section>
 
       <section>
-        <h2 className="text-base font-medium">When to ask a person</h2>
-        <table className="table mt-2 w-full text-xs">
+        <h2 className="text-xl font-semibold">When to ask a person</h2>
+        <table className="table mt-2 w-full text-sm">
           <thead>
             <tr>
               <th>Rule</th>
@@ -163,7 +163,7 @@ export function ResultsView() {
       </section>
 
       <section>
-        <h2 className="text-base font-medium">When the world is not what the planner assumes</h2>
+        <h2 className="text-xl font-semibold">When the world is not what the planner assumes</h2>
         <EvidenceChart
           label="Paired differences in aid when the simulated world differs from the planner's model"
           groups={[
@@ -180,7 +180,7 @@ export function ResultsView() {
       </section>
 
       <section>
-        <h2 className="text-base font-medium">Agents lost</h2>
+        <h2 className="text-xl font-semibold">Agents lost</h2>
         <table className="table mt-1 w-full max-w-[720px] text-sm">
           <thead>
             <tr>
@@ -210,7 +210,7 @@ export function ResultsView() {
       </section>
 
       <section>
-        <h2 className="text-base font-medium">Where another planner did better</h2>
+        <h2 className="text-xl font-semibold">Where another planner did better</h2>
         {evidence.behind.length === 0 ? (
           <p className="mt-1 text-sm text-ink-2">On average, nowhere in these runs.</p>
         ) : (

@@ -18,7 +18,7 @@ export function PolicyControl({ policy, onChange, detailed = false }: PolicyCont
   const current = POLICIES.find((p) => p.rate === policy.exchange_rate_agent_loss_vs_esa);
   return (
     <div className={detailed ? "" : "flex items-center gap-2"}>
-      {!detailed && <span className="text-xs text-ink-3">Policy</span>}
+      {!detailed && <span className="text-sm text-ink-3">Policy</span>}
       <div role="group" aria-label="Commander policy" className="flex gap-1">
         {POLICIES.map((p) => (
           <button

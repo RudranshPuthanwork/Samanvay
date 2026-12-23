@@ -46,7 +46,7 @@ export function OperateStage(props: OperateStageProps) {
   const glideMs = reduced || mission.phase !== "running" ? 0 : 900 / mission.speed;
   return (
     <main className="flex min-h-0 flex-1">
-      <div className="h-full w-[66%] min-w-0">
+      <div className="h-full min-w-0 flex-1">
         <Panel name="map">
           <MapPanel
             frame={frame}
@@ -63,7 +63,7 @@ export function OperateStage(props: OperateStageProps) {
           />
         </Panel>
       </div>
-      <div className="flex h-full min-w-0 flex-1 flex-col overflow-y-auto border-l border-rule bg-surface">
+      <div className="flex h-full w-[32%] min-w-[420px] max-w-[600px] shrink-0 flex-col overflow-y-auto border-l border-rule bg-surface">
         <Panel name="agent table">
           <AgentTable frame={frame} roster={scenario.roster} selected={selected} onSelect={onSelect} />
         </Panel>

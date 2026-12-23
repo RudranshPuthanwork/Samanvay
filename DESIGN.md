@@ -9,13 +9,16 @@ conflict on anything visual, this file wins (overrides listed in section 8).
 
 ## 1. Concept
 
-SAMANVAY is an instrument. The reference points are a cartographic survey plate,
-an air-traffic plotting display, and a printed engineering drawing: flat, dense,
-exact, quiet. Information is separated by 1 px rules and tonal steps, never by
-boxes with shadows. The map is the hero. Nothing on screen exists to decorate.
+Mumbai at night in deep blue, with only the mission lit. The 3D city is the hero: real
+streets and buildings, robots you can recognise, fire that burns and water that shines.
+Marigold, the roof of a Mumbai taxi, means one thing: this needs a person, or a person
+chose it. Everything round the map is solid, square and quiet, so the map can be loud.
 
-No landing page, no hero section, no marketing copy, no login, no onboarding,
-no settings page, no about page.
+The first screen says what this is in one line, shows the chosen area, and starts a
+mission with one button. No marketing copy, login, settings page or about page.
+
+(Changed on 24 December 2026. Before that the console was a flat grey instrument with
+small type. It was exact, but nothing stood out and a newcomer could not tell what it was.)
 
 ---
 
@@ -24,7 +27,8 @@ no settings page, no about page.
 Two families in the console, self-hosted via `@fontsource`:
 
 - **IBM Plex Sans** (400, 500, 600) — labels and prose
-- **IBM Plex Mono** (400, 500) — every number, identifier, coordinate, timestamp, hash
+- **IBM Plex Mono** (400, 500) — hashes, commits and code only (class `code`). Numbers are
+  Plex Sans with tabular figures (class `figure`)
 
 The case study adds **IBM Plex Serif** for its body text, and nowhere else.
 
@@ -36,10 +40,9 @@ and any serif display face used for flair.
 
 ### Type scale (px)
 
-12 / 14 / 16 / 20 / 28. Body is 14. Nothing below 12.
-
-Projector-critical figures (TTI, expected aid, battery) are 20 px or larger in
-Plex Mono.
+13 / 15 / 17 / 22 / 32 / 46. Body is 15. Nothing below 12, and that only in charts.
+46 is for the headline of a screen: the first screen, the debrief, the results.
+Mission figures are 32 semibold.
 
 ### Rules
 
@@ -65,60 +68,60 @@ classes cannot be used.
 
 | Token | Hex | Use |
 |---|---|---|
-| `ground` | `#101215` | App background |
-| `surface` | `#161A1E` | Panel background |
-| `surface-raised` | `#1D2227` | Table header, active row |
-| `rule` | `#2A3036` | 1 px dividers |
-| `rule-strong` | `#414A53` | Panel outlines, emphasis rules |
-| `ink` | `#E8E6E1` | Primary text (warm off-white) |
-| `ink-2` | `#A9ADB1` | Secondary text |
-| `ink-3` | `#8A9199` | Tertiary, disabled |
-| `attention` | `#D8A24A` | Single accent: human needed or human chose |
-| `fact` | `#74B08C` | FACT tag, healthy, connected |
-| `policy` | `#8FA3B8` | POLICY tag (slate, not violet) |
-| `safety` | `#DB7163` | SAFETY tag, shield, no-fly, low battery |
+| `ground` | `#0C1C2A` | App background |
+| `surface` | `#102636` | Panel background |
+| `surface-raised` | `#183548` | Active row, buttons |
+| `rule` | `#234357` | 1 px dividers |
+| `rule-strong` | `#43677D` | Outlines, emphasis rules |
+| `ink` | `#F2F6F8` | Primary text |
+| `ink-2` | `#B7C8D3` | Secondary text |
+| `ink-3` | `#93ABBA` | Tertiary, disabled |
+| `attention` | `#FFB62E` | Marigold. Needs a person, or a person chose it |
+| `action` | `#FFB62E` | Fill of the one main button on a screen, in both themes |
+| `fact` | `#5FD3A2` | FACT tag, passed, aided |
+| `policy` | `#8DB8E0` | POLICY tag |
+| `safety` | `#FF8168` | SAFETY tag, shield, no-fly, low battery, lost |
 
 ### 3.2 Map and agent palette
 
-Terrain:
+The map keeps these colours in both themes (`src/map/palette.ts`).
 
 | Element | Hex |
 |---|---|
-| road | `#3A424A` |
-| open ground | `#1B2025` |
-| building | `#2C3238` |
-| rubble | `#6B5B47` |
-| water | `#2E4A5A` |
+| road | `#29465B` |
+| open ground | `#122739` |
+| building | `#3D5D74`, brighter inside the mission frame |
+| rubble | `#A8703F` |
+| water | `#1B6F96` |
 
-Belief heat-map: single-hue ramp from transparent to `attention` at low alpha.
-
-Agent colours (differentiated primarily by symbol shape and two-character label):
+Belief: marigold at low alpha. Smoke is grey, fire is orange, the limit for drones is coral.
 
 | Agent | Hex |
 |---|---|
-| scout-1 | `#B7C4CF` |
-| scout-2 | `#C9B99A` |
-| cargo-1 | `#9FBFA8` |
-| rover-1 | `#BFA3A0` |
-| relay-1 | `#A8B0B8` |
+| scout-1 | `#7CCBFF` |
+| scout-2 | `#7FE3D2` |
+| cargo-1 | `#F6E27A` |
+| rover-1 | `#FFA88F` |
+| relay-1 | `#DCE7EE` |
 
 ### 3.3 Light theme (projector)
 
-Same token names. Ground `#F3F1EC`, surface `#FFFFFF`, ink `#15181B`,
-attention darkened to `#8A5F10`. Tertiary text is `#5F666E` here and `#8A9199` in
-the dark theme, so it stays readable. Agent names use darker versions of the map colours. Toggled by a text link in the header.
-Choice held in memory only (no storage APIs).
+Same token names. Ground `#E8EEF2`, surface `#FFFFFF`, ink `#0C1C2A`, attention as text
+`#855200`. Agent names use darker versions of the map colours. The map stays dark. Toggled
+by a text link in the header, held in memory only.
 
 ### 3.4 Banned colours
 
 - Any purple, violet, indigo, fuchsia, magenta, blue-violet (hue 250 to 330 deg
   at saturation above 15%)
 - Any neon or high-saturation glow: cyan `#00FFFF` family, lime `#39FF14` family,
-  hot pink, electric blue (HSL saturation above 85% with lightness 45 to 65%)
+  hot pink, electric blue (HSL saturation above 85% with lightness 45 to 65%).
+  The two signal colours, marigold and coral, are the exception and are listed in the checker
 - Pure `#000000` backgrounds
 - Pure `#FFFFFF` text on dark
-- No gradients of any kind (backgrounds, buttons, borders, charts, map)
-- No glow, bloom, or coloured shadows
+- No gradients in the interface (backgrounds, buttons, borders, charts). On the map, light
+  falls on buildings and smoke has soft edges, because that is what they look like
+- No glow, bloom, or coloured shadows in the interface
 
 ---
 
@@ -137,7 +140,8 @@ Choice held in memory only (no storage APIs).
   encode data on the map — radio-range rings — are geometry, not decoration.
   Agent markers are not circles)
 - No decorative backgrounds: no grids, dots, noise, blobs, vignette
-- No coloured left borders on panels, rows, or alerts
+- A 4 px marigold bar on the left marks the chosen row and the question to the commander.
+  Nothing else gets a coloured side
 - Line weights: 1 px for rules, 2 px for emphasis and active routes. Snap to
   the device pixel grid
 
@@ -147,32 +151,34 @@ Choice held in memory only (no storage APIs).
 
 Single fixed-viewport application with no page scroll. Built for a projector.
 
-### 5.1 Header (40 px)
+### 5.1 Header (56 px)
 
-Left: wordmark `SAMANVAY` in Plex Sans 600 (plus `समन्वय` in `ink-3` if the
-Devanagari font renders). Right: scenario id, seed, simulation clock, speed,
-Brief, Operate and Review, play, pause, end mission, theme. All controls are
-text or text buttons with 1 px outlines. No icon buttons.
+Left: wordmark, `समन्वय`, and the stages. Right: where it runs, area and seed, clock,
+play, speed, end, link, keys, theme. All text. Below 1500 px the area goes, below 1340 px
+the source too.
 
-### 5.2 KPI line (32 px)
+### 5.2 Mission figures (72 px)
 
-One ruled line of inline figures: expected aid, survivors aided, P1 at risk,
-time to infeasibility, escalations, agents out of action. Label in `ink-3` at
-12 px, value in Plex Mono at 20 px. Separated by 1 px vertical rules.
-Not a row of tiles.
+Six equal columns, label above a large figure: expected aid, survivors aided, rescues at
+risk, time to infeasibility, escalations, agents out of action. One ruled band, no cards.
 
 ### 5.3 Body
 
-Asymmetric two-zone split. Map (C1) takes about 62% width and full remaining
-height. Right zone: vertical stack with 1 px rule separators and deliberately
-unequal heights: agent table, Foresight (tallest), decision log (scrolls),
-comms queue (thin). At 1366 x 768 the proportions hold and nothing overlaps.
+The map takes all the width that the right column (32 %, 420 to 600 px) leaves. View
+buttons, wind and layers lie on the map in solid blocks in its corners. Right column:
+agents, Foresight, log, radio. It must work at 1280 × 720 and look best at 1536 × 730 and up.
 
-### 5.4 Mission objective
+### 5.4 First screen
 
-Entered on the Brief stage in one text field. The system answers with an ordered
-phase list and names anything it did not understand. The clock starts only after
-the operator confirms.
+Left third: the headline, one sentence, the four disasters as rows, area and seed, then
+"Start this mission" and "Take the tour". Orders, policy and the rival are folded below.
+Right: the chosen area in 3D, turning slowly until somebody touches it, with what is known
+and the five agents. Choosing another disaster or area shows it at once.
+
+Pressing start is the go-ahead for an order that was understood in full. If any part was
+not understood, nothing starts: the text comes back with that part named, and the button
+says "Start without that part". While the planner loads, the same headline stands beside a
+still of the city (`public/city.webp`).
 
 ### 5.5 Event injection
 
@@ -199,7 +205,7 @@ missed, differences with intervals per disaster, then everything where SAMANVAY 
 
 A table with five rows (not cards): identifier, type symbol, link state,
 battery bar with reserve tick, current task, lease countdown when silent.
-Row height 36 px. Selecting a row highlights its route on the map.
+Row height 50 px. Selecting a row highlights its route on the map.
 
 ### 5.9 Spacing
 
@@ -210,24 +216,24 @@ are not centred by their nature. Left-align labels, right-align numbers.
 
 ### 5.10 Compare
 
-Two flat plates side by side, each with the same ruled line of counters, and one
-chart of aid achieved below. The rival is a dashed line. The text says that one
-mission is an example and not evidence.
+Two 3D maps side by side (flat maps with one click), each under the same six counters, and
+one chart of aid achieved below. SAMANVAY is marigold, the rival a dashed blue line. The text
+says that one mission is an example and not evidence.
 
 ### 5.11 Walkthrough and scenario lab
 
 The walkthrough is one strip under the header: step, two sentences, Back, Next,
-Leave. It never covers the console. The lab takes the left half of the Brief stage.
+Leave. It never covers the console. The lab takes the left column of the first screen, and the map becomes a large flat plate to click on.
 What is placed there is labelled as the truth of the simulation.
 
 ### 5.12 Phones
 
-Under 900 px the console shows a recorded mission, read only, and says so.
+Under 900 px the console shows a recorded mission in 3D, read only, and says so.
 
 ### 5.13 Case study
 
 The only page outside the console, at `/case-study/`. It scrolls. Body text in
-Plex Serif at 17 px in a column of about 68 characters, headings and figures in
+Plex Serif at 18 px in a column of about 68 characters, headings and figures in
 Plex Sans, figures wider than the text. Eight figures, each of which runs the
 planner. No opening banner, no feature grid, no buttons that ask for something.
 
@@ -235,10 +241,19 @@ planner. No opening banner, no feature grid, no buttons that ask for something.
 
 ## 6. Map (C1)
 
-Two renderers with the same symbols and colours: a flat plate on one `<canvas>`, and a
-3D view on the offline map of Mumbai. The flat plate is used when WebGL 2 is missing.
-In a real zone the 3D view draws the mapped buildings, and lowers and recolours
-each one with a part known to have fallen.
+Two renderers with the same colours: a 3D view on the offline map of Mumbai, and a flat plate
+on one `<canvas>`, which is used when WebGL 2 is missing.
+
+3D view:
+
+- Drones and the rover are simple models built in code (`src/map/models.ts`), with turning
+  rotors, a cone for what a scout sees, a line down to the ground and the way they came
+- Buildings have their mapped outline and height. A part known to have fallen lowers and
+  recolours them, and rubble is drawn as heaps
+- Survivors stand on tall beacons: marigold for a report, coral when confirmed, green when aided
+- Fire flickers and smoke drifts, at about 20 frames a second. Both stop by themselves on a slow
+  machine, and with reduced motion. They show the planner's smoke values and nothing more
+- Labels are names on solid blocks. Agents parked side by side alternate in height
 
 ### 6.1 Terrain
 
@@ -276,8 +291,8 @@ agents. No emoji, no external icon images, no sprite sheets.
 
 ### 6.4 Layer toggles
 
-Row of text controls along the bottom edge of the map: Belief, Plume, Radio,
-Routes, Forecast. On/off shown by underline and weight, not icons.
+Text controls in the lower right corner of the map: Belief, Smoke, Forecast, Radio, Routes.
+On is shown by a raised fill and a marigold line below, not by icons.
 
 ### 6.5 Hover readout
 
@@ -294,7 +309,7 @@ charts (C7). All follow the dataviz discipline:
 - Direct labels instead of legends where possible
 - No chart junk, no 3-D, no gradient fills, no rounded bars, no animated draw-in
 - Square-ended bars, 1 px axes in `rule-strong`
-- Tick labels in Plex Mono 12 px
+- Tick labels in Plex Sans with tabular figures, 12 px or larger
 - Confidence intervals as plain whiskers
 - Tag colours used semantically (FACT result = `fact`, VALUE = `attention`),
   never as decoration
@@ -306,7 +321,7 @@ charts (C7). All follow the dataviz discipline:
 
 | Spec says | This design uses instead |
 |---|---|
-| C4 colours POLICY purple | `policy` slate `#8FA3B8` |
+| C4 colours POLICY purple | `policy` blue `#8DB8E0` |
 | C2 "agent cards" | Five-row agent table |
 | Tailwind defaults, `rounded` utilities | Palette replaced, radius zeroed, shadow zeroed |
 | Framer Motion for dialog/log transitions | CSS only (section 9) |
@@ -328,7 +343,8 @@ Motion is functional and short.
 - Event marker: expanding square outline, fade over 600 ms
 - Escalation countdown
 - 120 ms colour change on row/toggle state
-- 150 ms escalation dialog appearance
+- 220 ms: the question slides in from the right, because it is the one thing that must be noticed
+- Smoke, fire, rotors and the slow turn of the first screen (section 6)
 
 ### Banned
 
@@ -410,7 +426,6 @@ checks the machine-readable subset; the rest are enforced by code review.
   icons, Tabler, react-icons)
 - Burger menus
 - `animate-pulse`, `animate-bounce`, `animate-ping`
-- Centred hero with headline, subhead and two buttons
 - "Trusted by" logo rows, testimonials, pricing, footer with fake links
 - Dashboard cliches: sidebar with Home/Analytics/Settings, top bar with
   avatar and bell, search field that searches nothing, "Welcome back"

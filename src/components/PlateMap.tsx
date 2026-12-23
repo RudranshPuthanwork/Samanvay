@@ -1,13 +1,28 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { contours } from "d3-contour";
 import type { Cell, Grid, MapProps, Pin } from "../types";
 import { agentMarks, cross, searchPeak, routes, survivorMarks } from "../map/marks";
-import { ATTENTION, GROUND, INK, INK_3, SAFETY, SMOKE_CLOSED, SMOKE_EDGE, TERRAIN, agentColour } from "../map/palette";
+import {
+  ATTENTION,
+  GROUND,
+  INK,
+  INK_3,
+  SAFETY,
+  SMOKE_CLOSED,
+  SMOKE_EDGE,
+  TERRAIN,
+  agentColour,
+  mix,
+  rgb,
+} from "../map/palette";
+import { damage, placeBuildings, useFootprints } from "../lib/zone";
 import { drawSymbol } from "../map/symbols";
 
 const NO_PINS: Pin[] = [];
-const HIT_PX = 16;
-const PITCH = 40; // Room for a symbol and its two-letter label
+const HIT_PX = 18;
+const STANDING = "#4A7089";
+const PITCH = 46;
+const FAINT = 0.08; // Belief below this share of the peak is not drawn // Room for a symbol and its two-letter label
 
 /** The mission area as a flat plate on a 2D canvas. Needs no graphics card. */
 export function PlateMap(props: MapProps) {
@@ -16,6 +31,8 @@ export function PlateMap(props: MapProps) {
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [cols, rows] = scenario.grid_size;
+  const footprints = useFootprints(scenario.zone, scenario.zone_mapped);
+  const buildings = useMemo(() => placeBuildings(footprints, [cols, rows]), [footprints, cols, rows]);
   const unit = Math.min(size.width / cols, size.height / rows);
   const left = (size.width - unit * cols) / 2;
   const top = (size.height - unit * rows) / 2;
@@ -78,21 +95,47 @@ export function PlateMap(props: MapProps) {
       ctx.setLineDash([]);
     };
 
-    fillCells((x, y) => TERRAIN[frame.terrain[y]?.[x] ?? "open"] ?? null);
+    fillCells((x, y) => {
+      const kind = frame.terrain[y]?.[x] ?? "open";
+      // Mapped buildings are drawn as their real outline further down.
+      return TERRAIN[kind === "building" && buildings.length > 0 ? "open" : kind] ?? null;
+    });
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, top, unit * cols, unit * rows);
+    ctx.clip();
+    const high = searchPeak(frame.belief_heatmap);
+    const believed = ([x, y]: Cell) => Math.min(1, (frame.belief_heatmap[y]?.[x] ?? 0) / high);
+    const housed = new Set<string>();
+    for (const building of buildings) {
+      const wreck = damage(building, frame.terrain);
+      const share = building.cells.reduce((sum, cell) => sum + believed(cell), 0) / building.cells.length;
+      building.cells.forEach((cell) => housed.add(cell.join()));
+      const [r, g, b] = mix(STANDING, TERRAIN.rubble ?? STANDING, wreck);
+      const tint = layers.belief && share > FAINT ? 0.6 * share : 0;
+      const [r2, g2, b2] = rgb(ATTENTION);
+      ctx.fillStyle = `rgb(${[r + tint * (r2 - r), g + tint * (g2 - g), b + tint * (b2 - b)].map(Math.round).join()})`;
+      ctx.beginPath();
+      building.coords.forEach(([x, y], i) => {
+        if (i === 0) ctx.moveTo(left + x * unit, top + y * unit);
+        else ctx.lineTo(left + x * unit, top + y * unit);
+      });
+      ctx.fill();
+    }
+    ctx.restore();
     if (layers.belief) {
-      const high = searchPeak(frame.belief_heatmap);
       fillCells((x, y) => {
-        const share = Math.min(1, (frame.belief_heatmap[y]?.[x] ?? 0) / high);
-        return share > 0.08 ? `rgba(216, 162, 74, ${(0.5 * share).toFixed(3)})` : null;
+        const share = housed.has(`${x},${y}`) ? 0 : believed([x, y]);
+        return share > FAINT ? `rgba(255, 182, 46, ${(0.45 * share).toFixed(3)})` : null;
       });
     }
     if (layers.smoke) {
       fillCells((x, y) => {
         const level = frame.plume[y]?.[x] ?? 0;
-        return level > 0.05 ? `rgba(206, 95, 81, ${(0.6 * level).toFixed(3)})` : null;
+        return level > 0.05 ? `rgba(214, 222, 228, ${(0.55 * level).toFixed(3)})` : null;
       });
       outline(frame.plume, SMOKE_CLOSED, SAFETY, []);
-      outline(frame.plume, SMOKE_EDGE, "rgba(206, 95, 81, 0.6)", []);
+      outline(frame.plume, SMOKE_EDGE, "rgba(255, 106, 77, 0.6)", []);
     }
     if (layers.forecast) outline(frame.plume_forecast, SMOKE_CLOSED, SAFETY, [5, 4]);
     ctx.strokeStyle = SAFETY;
@@ -137,15 +180,15 @@ export function PlateMap(props: MapProps) {
       }
     }
 
-    ctx.font = '12px "IBM Plex Mono", monospace';
+    ctx.font = '600 13px "IBM Plex Sans", sans-serif';
     ctx.textBaseline = "middle";
-    const r = Math.max(6, Math.min(9, unit * 0.7));
+    const r = Math.max(7, Math.min(12, unit * 0.75));
     const label = (text: string, right: number, y: number, colour: string) => {
       const { width } = ctx.measureText(text);
       // At the right edge the text goes to the left of its mark.
       const x = right + width + 2 > size.width ? right - width - 2 * (r + 5) : right;
-      ctx.fillStyle = "rgba(16, 18, 21, 0.75)";
-      ctx.fillRect(x - 2, y - 7, width + 4, 14);
+      ctx.fillStyle = GROUND;
+      ctx.fillRect(x - 3, y - 9, width + 6, 18);
       ctx.fillStyle = colour;
       ctx.fillText(text, x, y + 0.5);
     };
@@ -191,7 +234,24 @@ export function PlateMap(props: MapProps) {
     ctx.fillText("N", size.width - 14, 14);
     ctx.fillRect(size.width - 18.5, 22, 1, 14);
     ctx.textAlign = "left";
-  }, [frame, scenario, layers, selected, trails, preview, draft, focus, pins, size, unit, left, top, cols, rows]);
+  }, [
+    frame,
+    scenario,
+    layers,
+    selected,
+    trails,
+    preview,
+    draft,
+    focus,
+    pins,
+    size,
+    unit,
+    left,
+    top,
+    cols,
+    rows,
+    buildings,
+  ]);
 
   const cellAt = (clientX: number, clientY: number): Cell | null => {
     const rect = canvas.current?.getBoundingClientRect();

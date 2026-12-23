@@ -43,41 +43,37 @@ export function createMumbaiMapStyle(frame: [number, number][]): StyleSpecificat
         attribution: "© OpenStreetMap contributors (ODbL) · Protomaps",
       },
     },
+    light: { anchor: "map", color: "#D8E8F4", intensity: 0.42, position: [1.3, 235, 48] },
+    sky: {
+      "sky-color": "#0A1722",
+      "horizon-color": "#2A5470",
+      "fog-color": "#163246",
+      "sky-horizon-blend": 0.7,
+      "horizon-fog-blend": 0.6,
+      "fog-ground-blend": 0.4,
+    },
     layers: [
-      {
-        id: "background",
-        type: "background",
-        paint: {
-          "background-color": "#101215", // ground
-        },
-      },
+      { id: "background", type: "background", paint: { "background-color": "#10212F" } },
       {
         id: "earth",
         type: "fill",
         source: "protomaps_mumbai",
         "source-layer": "earth",
-        paint: {
-          "fill-color": "#101215",
-        },
+        paint: { "fill-color": "#132838" },
       },
       {
         id: "landuse",
         type: "fill",
         source: "protomaps_mumbai",
         "source-layer": "landuse",
-        paint: {
-          "fill-color": "#1B2025", // open ground one-step tonal shift
-          "fill-opacity": 0.8,
-        },
+        paint: { "fill-color": "#173142", "fill-opacity": 0.8 },
       },
       {
         id: "water",
         type: "fill",
         source: "protomaps_mumbai",
         "source-layer": "water",
-        paint: {
-          "fill-color": "#2E4A5A", // water token from DESIGN.md
-        },
+        paint: { "fill-color": "#14587C" },
       },
       {
         id: "roads_minor",
@@ -85,9 +81,10 @@ export function createMumbaiMapStyle(frame: [number, number][]): StyleSpecificat
         source: "protomaps_mumbai",
         "source-layer": "roads",
         minzoom: 11,
+        layout: { "line-cap": "round", "line-join": "round" },
         paint: {
-          "line-color": "#323A42",
-          "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.5, 14, 1.0, 16, 1.5],
+          "line-color": "#2B4C62",
+          "line-width": ["interpolate", ["exponential", 1.7], ["zoom"], 11, 0.5, 14, 1.2, 16, 4, 18, 14],
         },
       },
       {
@@ -95,9 +92,11 @@ export function createMumbaiMapStyle(frame: [number, number][]): StyleSpecificat
         type: "line",
         source: "protomaps_mumbai",
         "source-layer": "roads",
+        filter: ["in", ["get", "kind"], ["literal", ["highway", "major_road"]]],
+        layout: { "line-cap": "round", "line-join": "round" },
         paint: {
-          "line-color": "#3A424A", // road token
-          "line-width": ["interpolate", ["linear"], ["zoom"], 9, 0.75, 13, 1.5, 16, 2.5],
+          "line-color": "#3F6A86",
+          "line-width": ["interpolate", ["exponential", 1.7], ["zoom"], 9, 0.8, 13, 2, 16, 6, 18, 18],
         },
       },
       {
@@ -106,20 +105,23 @@ export function createMumbaiMapStyle(frame: [number, number][]): StyleSpecificat
         source: "protomaps_mumbai",
         "source-layer": "buildings",
         filter: [">", ["distance", { type: "Polygon", coordinates: [frame] }], 0],
-        minzoom: 15,
+        minzoom: 14,
         paint: {
-          "fill-extrusion-color": "#2C3238", // building token
-          "fill-extrusion-height": [
+          "fill-extrusion-color": [
             "interpolate",
             ["linear"],
-            ["zoom"],
-            15,
-            ["*", ["coalesce", ["get", "height"], 10], 0.5],
-            17,
-            ["coalesce", ["get", "height"], 12],
+            ["coalesce", ["get", "height"], 10],
+            0,
+            "#1C394D",
+            40,
+            "#2F5A75",
+            90,
+            "#4C7F9E",
           ],
+          "fill-extrusion-height": ["coalesce", ["get", "height"], 10],
           "fill-extrusion-base": 0,
-          "fill-extrusion-opacity": 0.85,
+          "fill-extrusion-opacity": 1,
+          "fill-extrusion-vertical-gradient": true,
         },
       },
     ],

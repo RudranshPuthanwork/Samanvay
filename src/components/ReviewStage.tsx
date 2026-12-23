@@ -13,7 +13,7 @@ export function ReviewStage({ transport, ended }: { transport: Transport; ended:
   const [page, setPage] = useState<"mission" | "evaluation">(ended ? "mission" : "evaluation");
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <nav aria-label="Review" className="flex h-9 shrink-0 items-center gap-1 border-b border-rule px-4">
+      <nav aria-label="Review" className="flex h-12 shrink-0 items-center gap-1 border-b border-rule bg-surface px-4">
         <button
           type="button"
           disabled={!ended}
@@ -90,11 +90,11 @@ function Debrief({ transport }: { transport: Transport }) {
   return (
     <main className="flex min-h-0 flex-1">
       <section className="w-[46%] overflow-y-auto border-r border-rule p-6">
-        <h2 className="text-2xl font-semibold">
+        <h2 className="text-3xl font-semibold">
           <span className="figure">{result.aided}</span> of <span className="figure">{report.survivors.length}</span>{" "}
           survivors aided
         </h2>
-        <p className="mt-1 text-sm text-ink-2">
+        <p className="mt-3 text-base text-ink-2">
           {found} were found in {clock(report.duration_s)} of a planned {clock(report.planned_s)}. Aid achieved{" "}
           <span className="figure">{result.aid.toFixed(2)}</span>.{" "}
           {result.questions === 1 ? "1 question" : `${result.questions} questions`} went to the commander.{" "}
@@ -107,8 +107,8 @@ function Debrief({ transport }: { transport: Transport }) {
 
         {rival && (
           <>
-            <h3 className="mb-1 mt-6 text-base font-medium">Against {rival.name}</h3>
-            <table className="table w-full text-xs">
+            <h3 className="mb-1 mt-8 text-xl font-semibold">Against {rival.name}</h3>
+            <table className="table w-full text-sm">
               <thead>
                 <tr>
                   <th></th>
@@ -130,9 +130,9 @@ function Debrief({ transport }: { transport: Transport }) {
           </>
         )}
 
-        <h3 className="mb-1 mt-6 text-base font-medium">Survivors</h3>
+        <h3 className="mb-1 mt-8 text-xl font-semibold">Survivors</h3>
         <p className="mb-2 text-xs text-ink-3">The true positions, shown only now. The planner never had them.</p>
-        <table className="table w-full text-xs">
+        <table className="table w-full text-sm">
           <thead>
             <tr>
               <th>Urgency</th>
@@ -155,7 +155,7 @@ function Debrief({ transport }: { transport: Transport }) {
           </tbody>
         </table>
 
-        <h3 className="mb-1 mt-6 text-base font-medium">Run log</h3>
+        <h3 className="mb-1 mt-8 text-xl font-semibold">Run log</h3>
         {report.log.saved ? (
           <>
             <ul className="space-y-1 text-sm">
@@ -185,19 +185,19 @@ function Debrief({ transport }: { transport: Transport }) {
         )}
       </section>
       <section className="flex min-w-0 flex-1 flex-col p-6 pr-0">
-        <h3 className="mb-2 text-base font-medium">
+        <h3 className="mb-2 text-xl font-semibold">
           Decisions <span className="figure text-ink-3">{report.decisions.length}</span>
         </h3>
         <ol tabIndex={0} aria-label="Decisions" className="min-h-0 flex-1 overflow-y-auto border-t border-rule pr-6">
           {report.decisions.map((d) => (
-            <li key={d.id} className="grid grid-cols-[48px_1fr] gap-2 border-b border-rule py-2 text-sm">
+            <li key={d.id} className="grid grid-cols-[56px_1fr] gap-2 border-b border-rule py-3 text-sm">
               <span className="figure text-ink-3">{clock(d.t)}</span>
               <span>
                 {unbroken(d.explanation)}
                 <span className="block text-xs text-ink-3">
                   <span className={TAG_COLOUR[d.classification]}>{d.classification.toLowerCase()}</span>,{" "}
                   {plain(d.kind)},{" "}
-                  <span className="figure" title={`SHA-256 ${d.hash}`}>
+                  <span className="code" title={`SHA-256 ${d.hash}`}>
                     {d.hash.slice(0, 8)}
                   </span>
                 </span>

@@ -1,35 +1,37 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Cell, ClientMessage, Family, Frame, MissionPlan, MissionState, Scenario } from "../types";
-import { compass } from "../lib/format";
+import { agentInk, agentName, compass } from "../lib/format";
 import { OBJECTIVE } from "../lib/walkthrough";
 import { LabPanel, type LabTool, pinsOf, place } from "./LabPanel";
 import { PolicyControl } from "./PolicyControl";
+import { CityMap } from "./CityMap";
 import { PlateMap } from "./PlateMap";
+import { Headline } from "./Headline";
 
-const LAYERS = { belief: true, smoke: true, forecast: false, radio: false, routes: false };
-const nothing = () => undefined;
-
-const FAMILIES: { id: Family; name: string; known: string }[] = [
+const FAMILIES: { id: Family; name: string; short: string; known: string }[] = [
   {
     id: "F1",
-    name: "Urban earthquake",
-    known: "streets from the old map, smoke from one fire, and shading where survivors are more likely",
+    name: "Earthquake",
+    short: "Blocked roads and one fire",
+    known: "Known so far: the old street map, smoke from one fire, and where survivors are more likely, in marigold.",
   },
   {
     id: "F2",
     name: "Flood",
-    known: "the outline of the water on the first satellite picture, and shading where survivors are more likely",
+    short: "Water that keeps rising",
+    known: "Known so far: the first satellite outline of the water, and where survivors are more likely, in marigold.",
   },
   {
     id: "F3",
     name: "Industrial fire",
-    known:
-      "streets from the old map, heavy smoke that turns with the wind, and shading where survivors are more likely",
+    short: "Heavy smoke that turns with the wind",
+    known: "Known so far: the old street map, heavy smoke, and where survivors are more likely, in marigold.",
   },
   {
     id: "F4",
-    name: "Earthquake at night, weak radio",
-    known: "streets from the old map and smoke from one fire. Cameras see less in the dark, and links drop more often",
+    name: "Earthquake at night",
+    short: "Dark, and radio links that drop",
+    known: "Known so far: the old street map and smoke from one fire. Cameras see less, and links drop more often.",
   },
 ];
 
@@ -58,250 +60,309 @@ interface BriefStageProps {
   onPlan: (plan: MissionPlan) => void;
   onLoad: (plan: MissionPlan) => void;
   onWalkthrough: () => void;
+  onReturn: () => void;
   send: (message: ClientMessage) => void;
 }
 
+/** The first screen: what this is, the disaster to run, and one button that starts it. */
 export function BriefStage(props: BriefStageProps) {
-  const { scenario, mission, frame, plan, optimiser, onPlan, onLoad, onWalkthrough, send } = props;
+  const { scenario, mission, frame, plan, optimiser, onPlan, onLoad, onWalkthrough, onReturn, send } = props;
   const [objective, setObjective] = useState(mission.objective || OBJECTIVE);
+  const [submitted, setSubmitted] = useState(mission.objective);
+  const [starting, setStarting] = useState(false);
+  const [details, setDetails] = useState(false);
   const [lab, setLab] = useState(false);
   const [tool, setTool] = useState<LabTool>("epicentre");
   const [marked, setMarked] = useState<Cell | null>(null);
+  // An order can also come from the walkthrough. The box then shows it.
+  if (mission.objective !== submitted) {
+    setSubmitted(mission.objective);
+    if (mission.objective) setObjective(mission.objective);
+  }
   const locked = mission.phase === "running" || mission.phase === "paused";
+  const ended = mission.phase === "ended";
   const checked = mission.phase === "proposed" && mission.objective === objective.trim();
+  const unclear = mission.unparsed.length > 0 || mission.refusal !== null;
   const family = FAMILIES.find((f) => f.id === scenario.family);
-  const custom = Object.keys(scenario.setup).length > 0;
+  const stale = plan.family !== scenario.family || plan.zone !== scenario.zone || plan.seed !== scenario.seed;
+
+  // Pressing start is the go-ahead for an order that was understood in full. Anything unclear comes back first.
+  useEffect(() => {
+    if (!starting) return;
+    if (checked && !unclear) send({ type: "MISSION_CONFIRM" });
+    if (checked || mission.refusal !== null) setStarting(false);
+  }, [starting, checked, unclear, mission.refusal, send]);
+
+  const change = (part: Partial<MissionPlan>) => {
+    const next = { ...plan, ...part };
+    onPlan(next);
+    if (!locked) onLoad(next);
+  };
+  const submit = () => send({ type: "MISSION_SUBMIT", objective: objective.trim() });
+  const begin = () => {
+    if (ended) return onLoad(plan);
+    if (checked) return send({ type: "MISSION_CONFIRM" });
+    setStarting(true);
+    submit();
+  };
+  const opened = details || mission.phase === "proposed" || unclear;
 
   return (
     <main className="flex min-h-0 flex-1">
-      <section className="flex w-[54%] flex-col gap-5 overflow-y-auto border-r border-rule p-6">
+      <section className="flex w-[34%] min-w-[430px] max-w-[580px] shrink-0 flex-col overflow-y-auto border-r border-rule bg-surface">
         {lab ? (
-          <LabPanel
-            plan={plan}
-            onPlan={onPlan}
-            tool={tool}
-            onTool={setTool}
-            marked={marked}
-            agents={scenario.roster.map((r) => r.agent_id)}
-            onLoad={() => onLoad(plan)}
-          />
+          <div className="flex flex-col gap-5 p-7">
+            <button type="button" className="button self-start" onClick={() => setLab(false)}>
+              Close the lab
+            </button>
+            <LabPanel
+              plan={plan}
+              onPlan={onPlan}
+              tool={tool}
+              onTool={setTool}
+              marked={marked}
+              agents={scenario.roster.map((r) => r.agent_id)}
+              onLoad={() => onLoad(plan)}
+            />
+          </div>
         ) : (
-          <>
+          <div className="flex flex-col p-7">
+            <Headline />
+
+            <div role="radiogroup" aria-label="Disaster" className="mt-6 border border-rule">
+              {FAMILIES.map(({ id, name, short }) => (
+                <label
+                  key={id}
+                  className={`flex cursor-pointer items-baseline justify-between gap-3 border-b border-l-4 border-b-rule px-4 py-2.5 last:border-b-0 focus-within:bg-surface-raised ${
+                    plan.family === id
+                      ? "border-l-attention bg-surface-raised"
+                      : "border-l-transparent hover:bg-surface-raised"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="family"
+                    className="sr-only"
+                    checked={plan.family === id}
+                    onChange={() => change({ family: id })}
+                  />
+                  <span className="whitespace-nowrap text-base font-semibold">{name}</span>
+                  <span className="text-right text-sm text-ink-2">{short}</span>
+                </label>
+              ))}
+            </div>
+
             <form
+              className="mt-3 grid grid-cols-[1fr_120px] gap-3 text-sm"
               onSubmit={(e) => {
                 e.preventDefault();
-                send({ type: "MISSION_SUBMIT", objective: objective.trim() });
+                onLoad(plan);
               }}
             >
-              <label htmlFor="objective" className="text-base font-medium">
-                Mission objective
+              <label className="text-ink-2">
+                Area
+                <select
+                  value={plan.zone}
+                  onChange={(e) => change({ zone: e.target.value })}
+                  className="field mt-1 block w-full px-3 py-2 text-base"
+                >
+                  {AREAS.map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
               </label>
-              <textarea
-                id="objective"
-                rows={3}
-                maxLength={2000}
-                disabled={locked || mission.phase === "ended"}
-                value={objective}
-                onChange={(e) => setObjective(e.target.value)}
-                className="field mt-2 w-full resize-none p-3 text-sm"
-              />
-              <p className="mt-1 text-xs text-ink-3">
-                Read by a fixed grammar, not a language model. It knows assess, search, deliver, sectors A to E, contact
-                and smoke. Anything else is handed back to you.
-              </p>
+              <label className="text-ink-2" title="The same seed always gives the same disaster">
+                Seed
+                <input
+                  inputMode="numeric"
+                  pattern="[0-9]{1,6}"
+                  required
+                  value={plan.seed}
+                  onChange={(e) => onPlan({ ...plan, seed: Number(e.target.value.replace(/\D/g, "").slice(0, 6)) })}
+                  onBlur={() => stale && !locked && onLoad(plan)}
+                  className="field figure mt-1 block w-full px-3 py-2 text-base"
+                />
+              </label>
               <button
                 type="submit"
-                className="button mt-3"
-                disabled={locked || mission.phase === "ended" || objective.trim() === ""}
+                className={locked && stale ? "button col-span-2" : "sr-only"}
+                tabIndex={locked && stale ? 0 : -1}
               >
-                Check the objective
+                {locked ? "Abandon the mission and load this" : "Load"}
               </button>
             </form>
 
-            <div aria-live="polite" className="border-t border-rule pt-4">
-              <h2 className="text-base font-medium">What the system understood</h2>
-              {mission.refusal && <p className="mt-2 text-sm text-safety">{mission.refusal}</p>}
-              {mission.phase_lines.length > 0 ? (
-                <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-ink-2 marker:text-ink-3">
-                  {mission.phase_lines.map((line) => (
-                    <li key={line}>{line}</li>
-                  ))}
-                </ol>
+            <div className="mt-5 flex items-center gap-3">
+              {locked ? (
+                <button type="button" className="button is-primary flex-1" onClick={onReturn}>
+                  Back to the mission
+                </button>
               ) : (
-                !mission.refusal && <p className="mt-2 text-sm text-ink-3">Nothing checked yet</p>
-              )}
-              {mission.unparsed.length > 0 && (
-                <p className="mt-2 text-sm text-attention">
-                  Not understood, and ignored: {mission.unparsed.join("; ")}
-                </p>
-              )}
-              {!locked && mission.phase !== "ended" && (
                 <button
                   type="button"
-                  disabled={!checked}
-                  onClick={() => send({ type: "MISSION_CONFIRM" })}
-                  className="button is-primary mt-4"
+                  className="button is-primary flex-1"
+                  disabled={starting || objective.trim() === ""}
+                  onClick={begin}
                 >
-                  Confirm and start
+                  {ended ? "Set up again" : checked && unclear ? "Start without that part" : "Start this mission"}
                 </button>
               )}
-              {locked && <p className="mt-3 text-sm text-ink-2">The mission is under way.</p>}
+              <button type="button" className="button px-5 py-2.5 text-base" onClick={onWalkthrough}>
+                Take the tour
+              </button>
             </div>
 
-            <div className="border-t border-rule pt-4">
-              <h2 className="mb-2 text-base font-medium">Commander policy</h2>
+            <details
+              className="mt-6 border-t border-rule pt-4"
+              open={opened}
+              onToggle={(e) => setDetails(e.currentTarget.open)}
+            >
+              <summary className="cursor-pointer text-base font-semibold">Orders, policy and rivals</summary>
+              <form
+                className="mt-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  submit();
+                }}
+              >
+                <label htmlFor="objective" className="text-sm font-medium">
+                  Mission objective
+                </label>
+                <textarea
+                  id="objective"
+                  rows={4}
+                  maxLength={2000}
+                  disabled={locked || ended}
+                  value={objective}
+                  onChange={(e) => setObjective(e.target.value)}
+                  className="field mt-1 w-full resize-none p-3 text-sm"
+                />
+                <p className="mt-1 text-xs text-ink-3">
+                  Read by a fixed grammar, not a language model. It knows assess, search, deliver, sectors A to E,
+                  contact and smoke. Anything else is handed back to you.
+                </p>
+                <button type="submit" className="button mt-2" disabled={locked || ended || objective.trim() === ""}>
+                  Check the objective
+                </button>
+              </form>
+              <div aria-live="polite" className="text-sm">
+                {mission.refusal && <p className="mt-3 text-safety">{mission.refusal}</p>}
+                {mission.phase_lines.length > 0 && (
+                  <>
+                    <h2 className="mt-4 font-medium">What the system understood</h2>
+                    <ol className="mt-1 list-decimal space-y-1 pl-5 text-ink-2 marker:text-ink-3">
+                      {mission.phase_lines.map((line) => (
+                        <li key={line}>{line}</li>
+                      ))}
+                    </ol>
+                  </>
+                )}
+                {mission.unparsed.length > 0 && (
+                  <p className="mt-2 text-attention">Not understood, and ignored: {mission.unparsed.join("; ")}</p>
+                )}
+              </div>
+              <h2 className="mb-1 mt-5 text-sm font-medium">Commander policy</h2>
               <PolicyControl
                 detailed
                 policy={mission.policy}
                 onChange={(policy) => send({ type: "POLICY_SET", policy })}
               />
+              <label className="mt-5 block text-sm font-medium">
+                Compare with
+                <select
+                  value={plan.rival ?? ""}
+                  onChange={(e) => change({ rival: e.target.value || null })}
+                  className="field mt-1 block w-full px-3 py-2 text-sm font-normal"
+                >
+                  <option value="">Nobody</option>
+                  {RIVALS.map(({ id, name }) => (
+                    <option key={id} value={id} disabled={id === "B3" && !optimiser}>
+                      {name}
+                      {id === "B3" && !optimiser ? " (only on a computer)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </details>
+            <div className="mt-4 flex items-center justify-between gap-3 border-t border-rule pt-4 text-sm text-ink-2">
+              <span>Place the damage, survivors and fleet yourself.</span>
+              <button type="button" className="button" onClick={() => setLab(true)}>
+                Scenario lab
+              </button>
             </div>
-          </>
+          </div>
         )}
       </section>
 
-      <section className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
-        <div>
-          <h2 className="text-base font-medium">
-            {scenario.family_name} in {scenario.zone_mapped ? scenario.zone_name : "the practice grid"}, seed{" "}
-            {scenario.seed}
-            {custom && ", changed in the lab"}
-          </h2>
-          <p className="mt-1 text-sm text-ink-2">
-            A simulated disaster over <span className="figure">640 × 480 m</span>.{" "}
-            {scenario.zone_mapped
-              ? "The streets and buildings are real, from OpenStreetMap. The base, the damage and the survivors are not."
-              : "The street grid is invented too, for practice."}{" "}
-            The map below is what is known before the mission: {family?.known}. Wind {frame.wind.mps.toFixed(1)} m/s
-            from the {compass(frame.wind.deg)}.
-          </p>
-          <form
-            className="mt-3 grid max-w-[600px] grid-cols-[auto_1fr_auto_1fr] items-center gap-x-3 gap-y-2 text-sm"
-            onSubmit={(e) => {
-              e.preventDefault();
-              onLoad(plan);
-            }}
-          >
-            <label htmlFor="family" className="text-ink-2">
-              Disaster
-            </label>
-            <select
-              id="family"
-              value={plan.family}
-              onChange={(e) => onPlan({ ...plan, family: e.target.value as Family })}
-              className="field min-w-0 px-2 py-1"
-            >
-              {FAMILIES.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <label htmlFor="zone" className="text-ink-2">
-              Area
-            </label>
-            <select
-              id="zone"
-              value={plan.zone}
-              onChange={(e) => onPlan({ ...plan, zone: e.target.value })}
-              className="field min-w-0 px-2 py-1"
-            >
-              {AREAS.map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <label htmlFor="rival" className="text-ink-2">
-              Compare with
-            </label>
-            <select
-              id="rival"
-              value={plan.rival ?? ""}
-              onChange={(e) => onPlan({ ...plan, rival: e.target.value || null })}
-              className="field min-w-0 px-2 py-1"
-            >
-              <option value="">Nobody</option>
-              {RIVALS.map(({ id, name }) => (
-                <option key={id} value={id} disabled={id === "B3" && !optimiser}>
-                  {name}
-                  {id === "B3" && !optimiser ? " (only on a computer)" : ""}
-                </option>
-              ))}
-            </select>
-            <label htmlFor="seed" className="text-ink-2">
-              Seed
-            </label>
-            <input
-              id="seed"
-              inputMode="numeric"
-              pattern="[0-9]{1,6}"
-              required
-              value={plan.seed}
-              onChange={(e) => onPlan({ ...plan, seed: Number(e.target.value.replace(/\D/g, "").slice(0, 6)) })}
-              className="field figure min-w-0 px-2 py-1"
-            />
-            <div className="col-span-4 flex items-center gap-2">
-              <button type="submit" className="button">
-                {locked ? "Abandon and load" : "Load scenario"}
-              </button>
-              <button type="button" className="button" aria-pressed={lab} onClick={() => setLab((on) => !on)}>
-                {lab ? "Close the lab" : "Scenario lab"}
-              </button>
-              <button type="button" className="button" onClick={onWalkthrough}>
-                Walk through a mission
-              </button>
-            </div>
-          </form>
-        </div>
-        <div className="aspect-[4/3] w-full max-w-[560px] border border-rule">
+      <section aria-label="The area" className="relative min-w-0 flex-1 overflow-hidden">
+        {lab ? (
           <PlateMap
+            {...QUIET}
             frame={frame}
             scenario={scenario}
-            layers={LAYERS}
-            selected={null}
-            trails={{}}
-            preview={null}
-            draft={[]}
-            focus={null}
-            picking={lab}
-            pins={lab ? pinsOf(plan, scenario.centre, scenario.fire) : []}
-            glideMs={0}
+            picking
+            pins={pinsOf(plan, scenario.centre, scenario.fire)}
             onCell={(cell) => {
               setMarked(cell);
               onPlan(place(plan, tool, cell));
             }}
-            onHover={nothing}
-            onAgent={nothing}
           />
-        </div>
-        <table className="table w-full text-xs">
-          <thead>
-            <tr>
-              <th>Agent</th>
-              <th>Type</th>
-              <th className="text-right">Speed</th>
-              <th className="text-right">Endurance</th>
-              <th className="text-right">Radio</th>
-              <th className="text-right">Kits</th>
-              <th>Search view</th>
-            </tr>
-          </thead>
-          <tbody>
-            {scenario.roster.map((row) => (
-              <tr key={row.agent_id}>
-                <td className="figure">{row.agent_id}</td>
-                <td>{row.name}</td>
-                <td className="figure text-right">{row.speed_mps} m/s</td>
-                <td className="figure text-right">{row.endurance_min.toFixed(0)} min</td>
-                <td className="figure text-right">{row.radio_range_m} m</td>
-                <td className="figure text-right">{row.payload_capacity}</td>
-                <td>{row.sensor}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        ) : (
+          <>
+            <CityMap {...QUIET} frame={frame} scenario={scenario} tour />
+            <div className="on-map bottom-5 left-5 right-5 max-w-[860px] flex-col !items-stretch px-5 py-4">
+              <p className="text-base font-semibold">
+                {scenario.zone_mapped ? `${scenario.zone_name}, Mumbai` : "Practice grid"}
+                <span className="font-normal text-ink-2">
+                  {" "}
+                  640 by 480 m, wind {frame.wind.mps.toFixed(1)} m/s from the {compass(frame.wind.deg)}
+                  {Object.keys(scenario.setup).length > 0 && ", changed in the lab"}
+                </span>
+              </p>
+              <p className="mt-1 text-sm text-ink-2">
+                {scenario.zone_mapped
+                  ? "Real streets and buildings, © OpenStreetMap contributors (ODbL). A simulated disaster. "
+                  : "An invented street grid. A simulated disaster. "}
+                {family?.known}
+              </p>
+              <ul className="mt-3 grid grid-cols-5 [@media(max-height:760px)]:hidden gap-3 border-t border-rule pt-3 text-xs text-ink-2">
+                {scenario.roster.slice(0, 5).map((row) => (
+                  <li key={row.agent_id} title={`Search view: ${row.sensor}`}>
+                    <span className="block text-sm font-semibold" style={{ color: agentInk(row.agent_id) }}>
+                      {agentName(row.agent_id)}
+                    </span>
+                    <span className="figure block">
+                      {row.speed_mps} m/s, {row.endurance_min.toFixed(0)} min
+                    </span>
+                    <span className="figure block">
+                      {row.payload_capacity > 0
+                        ? `${row.payload_capacity} ${row.payload_capacity === 1 ? "kit" : "kits"}`
+                        : `radio ${row.radio_range_m} m`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </>
+        )}
       </section>
     </main>
   );
 }
+
+const nothing = () => undefined;
+const QUIET = {
+  layers: { belief: true, smoke: true, forecast: false, radio: false, routes: false },
+  selected: null,
+  trails: {},
+  preview: null,
+  draft: [],
+  focus: null,
+  picking: false,
+  glideMs: 0,
+  onCell: nothing,
+  onHover: nothing,
+  onAgent: nothing,
+};

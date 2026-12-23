@@ -49,10 +49,10 @@ export function Header({
   const open: Record<Stage, boolean> = { brief: true, operate: started, compare: started, review: true };
   const shown = STAGES.filter(({ id }) => id !== "compare" || scenario?.rival);
   return (
-    <header className="flex h-10 shrink-0 items-center gap-6 border-b border-rule bg-surface px-3">
-      <h1 className="flex items-baseline gap-2 text-base font-semibold">
+    <header className="flex h-14 shrink-0 items-center gap-6 border-b border-rule bg-surface px-4">
+      <h1 className="flex items-baseline gap-2 text-xl font-semibold">
         SAMANVAY
-        <span lang="hi" className="font-devanagari text-sm font-normal text-ink-3">
+        <span lang="hi" className="font-devanagari text-base font-normal text-ink-3">
           समन्वय
         </span>
       </h1>
@@ -70,22 +70,23 @@ export function Header({
           </button>
         ))}
       </nav>
-      <div className="ml-auto flex items-center gap-4 text-xs text-ink-2">
-        {source && <span className={connected ? "text-ink-3" : "text-safety"}>{source}</span>}
-        <span>
-          Scenario <span className="figure">{scenario?.scenario_id ?? "none"}</span>
-        </span>
-        {active || phase === "ended" ? (
-          <span className="figure text-base text-ink" aria-label="Mission clock">
-            {clock(t)}
-            <span className="text-xs text-ink-3"> / {clock(mission?.duration_s ?? 0)}</span>
+      <div className="ml-auto flex items-center gap-3 whitespace-nowrap text-sm text-ink-2">
+        {source && <span className={connected ? "text-ink-3 max-[1340px]:hidden" : "text-safety"}>{source}</span>}
+        {scenario && started && (
+          <span title={scenario.scenario_id} className="max-[1500px]:hidden">
+            {scenario.zone_mapped ? scenario.zone_name : "Practice grid"}, seed{" "}
+            <span className="figure">{scenario.seed}</span>
           </span>
-        ) : (
-          <span>Awaiting mission</span>
+        )}
+        {started && (
+          <span className="figure text-xl font-medium text-ink" aria-label="Mission clock">
+            {clock(t)}
+            <span className="text-sm font-normal text-ink-3"> / {clock(mission?.duration_s ?? 0)}</span>
+          </span>
         )}
         {active && (
           <>
-            <button type="button" className="button w-16" onClick={onPlay}>
+            <button type="button" className="button w-20" onClick={onPlay}>
               {phase === "running" ? "Pause" : "Play"}
             </button>
             <span role="group" aria-label="Speed" className="flex">

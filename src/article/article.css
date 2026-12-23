@@ -2,7 +2,7 @@
 .article {
   box-sizing: border-box;
   width: 100%;
-  max-width: 860px;
+  max-width: 920px;
   margin: 0 auto;
   padding: 20px 20px 80px;
 }
@@ -11,20 +11,20 @@
 .article section > h2,
 .article section > p,
 .article section > ul {
-  max-width: 620px;
+  max-width: 660px;
   margin-left: auto;
   margin-right: auto;
 }
 .article > h1 {
   margin-top: 56px;
-  font-size: 28px;
+  font-size: clamp(32px, 6vw, 46px);
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.08;
 }
 .article section > h2 {
   margin-top: 56px;
   margin-bottom: 12px;
-  font-size: 20px;
+  font-size: 26px;
   font-weight: 600;
   line-height: 1.25;
 }
@@ -32,7 +32,7 @@
 .article section > p,
 .article section > ul {
   font-family: "IBM Plex Serif", serif;
-  font-size: 17px;
+  font-size: 18px;
   line-height: 1.6;
   margin-top: 14px;
 }
@@ -47,10 +47,6 @@
 .article section > ul .figure,
 .article > .byline .figure {
   font-size: 0.9em;
-}
-/* A space in the fixed-width face is too wide between a number and its unit */
-.article .figure {
-  word-spacing: -0.25em;
 }
 .article input[type="radio"] {
   accent-color: var(--color-attention);

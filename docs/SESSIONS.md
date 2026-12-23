@@ -21,9 +21,9 @@ The packages are already installed there, so `pip` and `npm` finish quickly. `gi
 
 ## 2. Look at it (20 minutes, by hand)
 
-- Walk through a mission: Brief, Walk through a mission, all ten steps.
+- The tour: first screen, "Take the tour", all ten steps.
 - Vile Parle West, seed 5: start it and wait for the question at about 02:29. Mark each plan. The routes and the red crosses on the map should change with it.
-- Compare: choose a rival on the Brief stage, load, start.
+- Compare: first screen, open "Orders, policy and rivals", choose a rival, start.
 - Move the 3D map around while a mission runs at 5×. With the camera at rest it ran at 60 frames a second on your laptop. If moving it stutters, use prompt A.
 - `npm run build:site`, then `npm run site`, then `http://127.0.0.1:4173` and `http://127.0.0.1:4173/case-study/`.
 

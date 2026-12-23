@@ -31,7 +31,7 @@ export function MissionLog({ decisions, events, selected, onSelect, onEvent }: M
   }, [decisions, events, show]);
 
   return (
-    <section aria-labelledby="log-title" className="flex min-h-[180px] flex-1 flex-col">
+    <section aria-labelledby="log-title" className="flex min-h-[240px] flex-1 flex-col">
       <div className="panel-head border-b border-rule">
         <h2 id="log-title">Log</h2>
         <span className="flex gap-1">
@@ -48,8 +48,8 @@ export function MissionLog({ decisions, events, selected, onSelect, onEvent }: M
           ))}
         </span>
       </div>
-      <ul className="min-h-0 flex-1 overflow-y-auto text-xs">
-        {rows.length === 0 && <li className="p-3 text-ink-3">Nothing logged yet</li>}
+      <ul className="min-h-0 flex-1 overflow-y-auto text-sm">
+        {rows.length === 0 && <li className="p-4 text-ink-3">Nothing logged yet</li>}
         {rows.map((row) => {
           const isDecision = "decision" in row;
           return (
@@ -57,7 +57,7 @@ export function MissionLog({ decisions, events, selected, onSelect, onEvent }: M
               <button
                 type="button"
                 onClick={() => (isDecision ? onSelect(row.decision) : onEvent(row.event))}
-                className={`grid w-full grid-cols-[44px_1fr] gap-2 px-3 py-1.5 text-left hover:bg-surface-raised ${
+                className={`grid w-full grid-cols-[52px_1fr] gap-2 px-4 py-2.5 text-left hover:bg-surface-raised ${
                   isDecision && selected === row.decision.id ? "bg-surface-raised" : ""
                 }`}
               >
@@ -65,12 +65,12 @@ export function MissionLog({ decisions, events, selected, onSelect, onEvent }: M
                 {isDecision ? (
                   <span>
                     <span className="text-sm leading-snug text-ink">{unbroken(row.decision.explanation)}</span>
-                    <span className="mt-0.5 block text-ink-3">
+                    <span className="mt-0.5 block text-xs text-ink-3">
                       <span className={TAG_COLOUR[row.decision.classification]}>
                         {row.decision.classification.toLowerCase()}
                       </span>
                       , {plain(row.decision.kind)},{" "}
-                      <span className="figure" title={`SHA-256 ${row.decision.hash}`}>
+                      <span className="code" title={`SHA-256 ${row.decision.hash}`}>
                         {row.decision.hash.slice(0, 8)}
                       </span>
                     </span>

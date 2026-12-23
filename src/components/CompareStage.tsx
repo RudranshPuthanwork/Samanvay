@@ -2,8 +2,9 @@ import { useState } from "react";
 import type { Cell, DecisionRecord, Frame, MapLayers, Preview, Rival, Scenario } from "../types";
 import type { RacePoint } from "../lib/useConsole";
 import { TAG_COLOUR, clock, compass, unbroken } from "../lib/format";
+import { hasWebGl } from "../map/city";
+import { CityMap } from "./CityMap";
 import { DivergenceChart } from "./DivergenceChart";
-import { PlateMap } from "./PlateMap";
 
 const LAYERS: MapLayers = { belief: true, smoke: true, forecast: false, radio: false, routes: true };
 const NO_TRAILS = {};
@@ -22,11 +23,11 @@ function Counters({ frame }: { frame: Frame }) {
     ["Questions", String(kpis.escalations), false],
   ];
   return (
-    <dl className="flex h-9 items-baseline justify-between border-b border-rule bg-surface px-3">
+    <dl className="grid h-[68px] shrink-0 grid-cols-6 divide-x divide-rule border-b border-rule bg-surface">
       {rows.map(([label, value, alarm]) => (
-        <div key={label} className="flex items-baseline gap-1.5 whitespace-nowrap leading-9">
-          <dt className="text-xs text-ink-3">{label}</dt>
-          <dd className={`figure text-base leading-9 ${alarm ? "text-safety" : ""}`}>{value}</dd>
+        <div key={label} className="flex min-w-0 flex-col justify-center overflow-hidden whitespace-nowrap px-3">
+          <dt className="text-xs text-ink-2">{label}</dt>
+          <dd className={`figure text-xl font-semibold ${alarm ? "text-safety" : ""}`}>{value}</dd>
         </div>
       ))}
     </dl>
@@ -44,6 +45,7 @@ interface CompareStageProps {
   preview: Preview | null;
   draft: Cell[];
   picking: boolean;
+  glideMs: number;
   onCell: (cell: Cell) => void;
   onAgent: (id: string | null) => void;
 }
@@ -52,6 +54,7 @@ interface CompareStageProps {
 export function CompareStage(props: CompareStageProps) {
   const { scenario, frame, rival, race, duration, decisions, selected, preview, draft, picking } = props;
   const [marked, setMarked] = useState<number | null>(null);
+  const [solid, setSolid] = useState(hasWebGl);
   const cause =
     marked === null ? null : (decisions.filter((d) => d.t <= marked && d.kind !== "RELAY_MOVE").at(-1) ?? null);
   const sides = [
@@ -65,11 +68,12 @@ export function CompareStage(props: CompareStageProps) {
           <section key={side.name} aria-label={side.name} className="flex min-w-0 flex-1 flex-col">
             <div className="panel-head border-b border-rule bg-surface">
               <h2>{side.name}</h2>
-              <span className="text-xs font-normal text-ink-3">{side.about}</span>
+              <span className="text-sm font-normal text-ink-3">{side.about}</span>
             </div>
             <Counters frame={side.frame} />
-            <div className="min-h-0 flex-1">
-              <PlateMap
+            <div className="relative min-h-0 flex-1">
+              <CityMap
+                flat={!solid}
                 frame={side.frame}
                 scenario={scenario}
                 layers={LAYERS}
@@ -79,7 +83,7 @@ export function CompareStage(props: CompareStageProps) {
                 draft={draft}
                 focus={null}
                 picking={picking}
-                glideMs={0}
+                glideMs={props.glideMs}
                 onCell={props.onCell}
                 onHover={nothing}
                 onAgent={props.onAgent}
@@ -92,11 +96,20 @@ export function CompareStage(props: CompareStageProps) {
         <div className="panel-head">
           <h2 id="race-title">Aid achieved</h2>
           <span className="text-xs font-normal text-ink-3">
+            <button
+              type="button"
+              className="text-button"
+              aria-pressed={!solid}
+              onClick={() => setSolid((on) => !on)}
+              disabled={!solid && !hasWebGl()}
+            >
+              {solid ? "Flat maps" : "3D maps"}
+            </button>{" "}
             Same seed, same events, wind {frame.wind.mps.toFixed(1)} m/s from the {compass(frame.wind.deg)}. One mission
             is an example, not evidence. Click the lines to see the decision behind a moment.
           </span>
         </div>
-        <div className="px-3">
+        <div className="px-4">
           <DivergenceChart
             race={race}
             duration={duration}
@@ -105,7 +118,7 @@ export function CompareStage(props: CompareStageProps) {
             onPick={setMarked}
           />
         </div>
-        <p aria-live="polite" className="h-10 overflow-hidden px-3 pb-2 text-xs text-ink-2">
+        <p aria-live="polite" className="h-12 overflow-hidden px-4 pb-2 text-sm text-ink-2">
           {cause && (
             <>
               <span className="figure text-ink-3">{clock(cause.t)}</span>{" "}

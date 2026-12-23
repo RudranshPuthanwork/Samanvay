@@ -6,6 +6,7 @@ import { type Link, planOf, writeLink } from "../lib/link";
 import type { Transport } from "../lib/transport";
 import { BriefStage } from "./BriefStage";
 import { CompareStage } from "./CompareStage";
+import { BootStage } from "./Headline";
 import { ControlRow } from "./ControlRow";
 import { EscalationDialog } from "./EscalationDialog";
 import { Header, SPEEDS, type Stage } from "./Header";
@@ -168,7 +169,7 @@ export function Console({ transport, link, onRecordings }: ConsoleProps) {
       />
       {keys && <ShortcutSheet onClose={() => setKeys(false)} />}
       {copied && (
-        <p role="status" className="border-b border-rule bg-surface-raised px-3 py-1 text-xs text-ink-2">
+        <p role="status" className="border-b border-rule bg-surface-raised px-4 py-2 text-sm text-ink-2">
           {copied}
         </p>
       )}
@@ -185,19 +186,14 @@ export function Console({ transport, link, onRecordings }: ConsoleProps) {
         stage === "review" ? (
           <ReviewStage transport={transport} ended={false} />
         ) : (
-          <main className="p-6 text-sm text-ink-2" aria-live="polite">
-            <p>{state.progress ?? "Waiting for the mission."}</p>
-            {transport.kind !== "recording" && (
-              <button type="button" className="button mt-4" onClick={onRecordings}>
-                Watch a recording instead
-              </button>
-            )}
-          </main>
+          <BootStage
+            progress={state.progress ?? "Waiting for the mission"}
+            onRecordings={transport.kind === "recording" ? undefined : onRecordings}
+          />
         )
       ) : stage === "brief" ? (
         <>
           <BriefStage
-            key={`${scenario.scenario_id}-${scenario.rival ?? ""}`}
             scenario={scenario}
             mission={mission}
             frame={frame}
@@ -205,6 +201,7 @@ export function Console({ transport, link, onRecordings }: ConsoleProps) {
             optimiser={transport.kind === "server"}
             onPlan={setDraft}
             onLoad={load}
+            onReturn={() => setStage("operate")}
             onWalkthrough={() => {
               setDraft(null);
               setGuided(true);
@@ -223,14 +220,14 @@ export function Console({ transport, link, onRecordings }: ConsoleProps) {
         <>
           {stage === "operate" && <KpiLine kpis={frame.kpis} />}
           {stage === "operate" && phase === "paused" && !guided && history.length > 1 && (
-            <div className="flex h-8 shrink-0 items-center gap-3 border-b border-rule bg-surface px-3 text-xs">
+            <div className="flex h-11 shrink-0 items-center gap-4 border-b border-rule bg-surface px-4 text-sm">
               <label htmlFor="back" className="text-attention">
                 Paused. Look back
               </label>
               <input
                 id="back"
                 type="range"
-                className="w-80"
+                className="flex-1"
                 min={history[0]?.t ?? 0}
                 max={live?.t ?? 0}
                 step={1}
@@ -258,6 +255,7 @@ export function Console({ transport, link, onRecordings }: ConsoleProps) {
                 preview={preview}
                 draft={action?.kind === "no_fly" ? action.corners : []}
                 picking={action !== null}
+                glideMs={phase === "running" ? 900 / mission.speed : 0}
                 onCell={mapClick}
                 onAgent={setSelected}
               />
@@ -291,7 +289,7 @@ export function Console({ transport, link, onRecordings }: ConsoleProps) {
             )}
           </div>
           {transport.kind === "recording" ? (
-            <p className="flex h-9 shrink-0 items-center gap-3 border-t border-rule bg-surface px-3 text-xs text-ink-2">
+            <p className="flex h-12 shrink-0 items-center gap-3 border-t border-rule bg-surface px-4 text-sm text-ink-2">
               {state.notice ?? "A recorded mission. Every choice in it was made when it was recorded."}
               <button type="button" className="text-button" onClick={onRecordings}>
                 Other recordings

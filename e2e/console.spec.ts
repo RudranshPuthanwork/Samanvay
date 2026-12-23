@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { type Page, expect, test } from "@playwright/test";
 
 const BOOT_MS = 90_000;
+const startButton = (page: Page) => page.getByRole("button", { name: "Start this mission" });
 const clock = (page: Page) => page.getByLabel("Mission clock");
 
 async function accessible(page: Page) {
@@ -13,12 +14,11 @@ async function accessible(page: Page) {
 
 async function open(page: Page, hash: string) {
   await page.goto(`/#${hash}`);
-  await expect(page.getByRole("textbox", { name: "Mission objective" })).toBeVisible({ timeout: BOOT_MS });
+  await expect(startButton(page)).toBeVisible({ timeout: BOOT_MS });
 }
 
 async function start(page: Page) {
-  await page.getByRole("button", { name: "Check the objective" }).click();
-  await page.getByRole("button", { name: "Confirm and start" }).click();
+  await startButton(page).click();
   await expect(clock(page)).toBeVisible();
 }
 
@@ -30,6 +30,19 @@ test("the planner starts in the browser and the brief is accessible", async ({ p
   await accessible(page);
   await page.getByRole("button", { name: "Light" }).click();
   await accessible(page);
+});
+
+test("an order that is not understood in full comes back before anything starts", async ({ page }) => {
+  await open(page, "family=F1&zone=vile_parle_west&seed=5");
+  await page.getByText("Orders, policy and rivals").click();
+  const order = page.getByRole("textbox", { name: "Mission objective" });
+  await order.fill("Search sector B, then paint the bridge.");
+  await startButton(page).click();
+  await expect(page.getByText(/Not understood, and ignored: .*bridge/)).toBeVisible();
+  await expect(clock(page)).toBeHidden();
+  await accessible(page);
+  await page.getByRole("button", { name: "Start without that part" }).click();
+  await expect(clock(page)).toBeVisible();
 });
 
 test("a question reaches the commander, and the answer is theirs", async ({ page }) => {

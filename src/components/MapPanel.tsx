@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from "react";
+import { Suspense, useState } from "react";
 import type {
   Cell,
   ClientMessage,
@@ -13,9 +13,7 @@ import type {
 import { agentName, compass, percent } from "../lib/format";
 import { PlateMap } from "./PlateMap";
 import type { Camera } from "./MumbaiMap";
-
-// The 3D libraries are large, so they load after the rest of the console.
-const MumbaiMap = lazy(() => import("./MumbaiMap").then((module) => ({ default: module.MumbaiMap })));
+import { MumbaiMap, hasWebGl } from "../map/city";
 
 const LAYER_NAMES: { key: keyof MapLayers; name: string; title: string }[] = [
   {
@@ -35,10 +33,6 @@ const ARROWS: Record<string, Cell> = {
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
 };
-
-function hasWebGl(): boolean {
-  return document.createElement("canvas").getContext("webgl2") !== null;
-}
 
 interface MapPanelProps {
   frame: Frame;
@@ -127,8 +121,8 @@ export function MapPanel(props: MapPanelProps) {
   };
 
   return (
-    <section aria-label="Map" className="flex h-full min-w-0 flex-col">
-      <div className="flex h-8 shrink-0 items-center gap-1 border-b border-rule bg-surface px-2 text-xs">
+    <section aria-label="Map" className="relative flex h-full min-w-0 flex-col">
+      <div role="group" aria-label="View" className="on-map left-3 top-3 gap-0.5 p-1">
         {(["oblique", "plan", "city"] as const).map((view) => (
           <button
             key={view}
@@ -164,11 +158,13 @@ export function MapPanel(props: MapPanelProps) {
             Follow agent
           </button>
         )}
-        <span className="ml-auto text-ink-2">
-          Wind <span className="figure">{frame.wind.mps.toFixed(1)} m/s</span> from {compass(frame.wind.deg)}{" "}
-          <span className="figure">{frame.wind.deg.toFixed(0)}°</span>
-        </span>
       </div>
+      <p className="on-map right-3 top-3 px-3 py-2 text-sm text-ink-2">
+        <span>
+          Wind <span className="figure font-medium text-ink">{frame.wind.mps.toFixed(1)} m/s</span> from the{" "}
+          {compass(frame.wind.deg)}
+        </span>
+      </p>
       <div
         className="map relative min-h-0 flex-1"
         role="application"
@@ -180,7 +176,7 @@ export function MapPanel(props: MapPanelProps) {
         {flat ? (
           <PlateMap {...shared} />
         ) : (
-          <Suspense fallback={<p className="p-3 text-xs text-ink-3">Loading the 3D map</p>}>
+          <Suspense fallback={<p className="p-4 pt-20 text-sm text-ink-3">Loading the 3D map</p>}>
             <MumbaiMap
               key={scenario.zone}
               {...shared}
@@ -193,11 +189,13 @@ export function MapPanel(props: MapPanelProps) {
             />
           </Suspense>
         )}
-        {failure && <p className="absolute left-2 top-2 bg-surface px-2 py-1 text-xs text-attention">{failure}</p>}
+        {failure && (
+          <p className="absolute left-3 top-16 z-10 bg-surface px-3 py-2 text-sm text-attention">{failure}</p>
+        )}
         {hover && camera !== "city" && (
           <p
             aria-live={cursor ? "polite" : "off"}
-            className="figure pointer-events-none absolute bottom-7 left-2 bg-surface px-2 py-1 text-xs text-ink-2"
+            className="figure pointer-events-none absolute bottom-9 left-3 bg-surface px-2 py-1 text-xs text-ink-2"
           >
             {hover.join(", ")} {frame.terrain[hover[1]]?.[hover[0]]}, smoke{" "}
             {(frame.plume[hover[1]]?.[hover[0]] ?? 0).toFixed(2)}, belief{" "}
@@ -205,18 +203,14 @@ export function MapPanel(props: MapPanelProps) {
           </p>
         )}
         {detection && <DetectionPanel detection={detection} frame={frame} send={send} onClose={() => setSpot(null)} />}
-        <p className="pointer-events-none absolute bottom-1 left-2 bg-surface px-2 text-xs text-ink-2">
+        <p className="pointer-events-none absolute bottom-3 left-3 bg-surface px-2 text-xs text-ink-2">
           © OpenStreetMap contributors (ODbL).{" "}
           {scenario.zone_mapped
             ? "The disaster inside the frame is simulated."
             : "Streets inside the frame are invented."}
         </p>
       </div>
-      <div
-        role="group"
-        aria-label="Map layers"
-        className="flex h-8 shrink-0 items-center gap-1 border-t border-rule bg-surface px-2 text-xs"
-      >
+      <div role="group" aria-label="Map layers" className="on-map bottom-3 right-3 gap-0.5 p-1">
         {LAYER_NAMES.map(({ key, name, title }) => (
           <button
             key={key}
@@ -250,9 +244,9 @@ interface DetectionPanelProps {
 function DetectionPanel({ detection, frame, send, onClose }: DetectionPanelProps) {
   const task = detection.task_id ? frame.tasks[detection.task_id] : undefined;
   return (
-    <div className="absolute right-2 top-2 w-64 border border-rule-strong bg-surface p-3 text-xs">
+    <div className="absolute right-3 top-16 z-10 w-80 border border-rule-strong bg-surface p-4 text-sm">
       <div className="flex justify-between">
-        <h3 className="text-sm font-medium">{DETECTION_STATUS[detection.status] ?? detection.status}</h3>
+        <h3 className="text-base font-semibold">{DETECTION_STATUS[detection.status] ?? detection.status}</h3>
         <button type="button" className="text-button" onClick={onClose}>
           Close
         </button>

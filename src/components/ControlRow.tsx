@@ -30,18 +30,26 @@ export function ControlRow(props: ControlRowProps) {
   const newWind = (Math.round(frame.wind.deg) + WIND_TURN) % 360;
 
   return (
-    <footer className="shrink-0 border-t border-rule bg-surface text-xs">
-      <div className="flex h-9 items-center gap-1 px-3">
+    <footer className="shrink-0 border-t border-rule bg-surface text-sm">
+      <div className="flex min-h-[56px] flex-wrap items-center gap-1.5 px-4 py-2">
         <span className="mr-1 text-ink-3">Inject</span>
-        <button type="button" className="button" onClick={() => onAction({ kind: "inject", event: "AFTERSHOCK" })}>
+        <button
+          type="button"
+          className="button is-small"
+          onClick={() => onAction({ kind: "inject", event: "AFTERSHOCK" })}
+        >
           Aftershock
         </button>
-        <button type="button" className="button" onClick={() => onAction({ kind: "inject", event: "DETECTION" })}>
+        <button
+          type="button"
+          className="button is-small"
+          onClick={() => onAction({ kind: "inject", event: "DETECTION" })}
+        >
           Detection
         </button>
         <button
           type="button"
-          className="button"
+          className="button is-small"
           title={`Wind from the ${compass(newWind)} at ${WIND_GUST} m/s`}
           onClick={() =>
             send({ type: "INJECT_EVENT", event_type: "WEATHER_CHANGE", wind_deg: newWind, wind_mps: WIND_GUST })
@@ -55,7 +63,7 @@ export function ControlRow(props: ControlRowProps) {
         </label>
         <select
           id="target"
-          className="field figure px-1 py-0.5"
+          className="field figure px-2 py-1 text-xs"
           value={target}
           disabled={selected !== null}
           title={selected ? "The selected agent" : undefined}
@@ -69,17 +77,17 @@ export function ControlRow(props: ControlRowProps) {
           <button
             key={event}
             type="button"
-            className="button"
+            className="button is-small"
             onClick={() => send({ type: "INJECT_EVENT", event_type: event, agent_id: target })}
           >
             {name}
           </button>
         ))}
-        <button type="button" className="button" onClick={() => onAction({ kind: "order", agent: target })}>
+        <button type="button" className="button is-small" onClick={() => onAction({ kind: "order", agent: target })}>
           Send to a cell
         </button>
         <span className="mx-2 h-5 w-px bg-rule" />
-        <button type="button" className="button" onClick={() => onAction({ kind: "no_fly", corners: [] })}>
+        <button type="button" className="button is-small" onClick={() => onAction({ kind: "no_fly", corners: [] })}>
           Close a zone
         </button>
         <span className="ml-auto">
@@ -88,7 +96,7 @@ export function ControlRow(props: ControlRowProps) {
       </div>
       <div aria-live="polite">
         {action && (
-          <p className="flex h-8 items-center gap-3 border-t border-rule px-3 text-attention">
+          <p className="flex min-h-[44px] items-center gap-3 border-t border-rule px-4 text-base text-attention">
             {action.kind === "inject" &&
               (action.event === "AFTERSHOCK"
                 ? "Click the cell the aftershock hits."
@@ -99,7 +107,7 @@ export function ControlRow(props: ControlRowProps) {
             {action.kind === "no_fly" && (
               <button
                 type="button"
-                className="button"
+                className="button is-small"
                 disabled={action.corners.length < 3}
                 onClick={() => {
                   send({ type: "SET_NO_FLY_POLYGON", polygon: action.corners });
@@ -115,7 +123,10 @@ export function ControlRow(props: ControlRowProps) {
           </p>
         )}
         {notice && (
-          <p role="alert" className="flex h-8 items-center gap-3 border-t border-rule px-3 text-safety">
+          <p
+            role="alert"
+            className="flex min-h-[44px] items-center gap-3 border-t border-rule px-4 text-base text-safety"
+          >
             {notice}
             <button type="button" className="text-button" onClick={onDismiss}>
               Dismiss

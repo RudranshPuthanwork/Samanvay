@@ -5,11 +5,13 @@ import { recordingTransport, recordingUrl } from "../lib/recording";
 import type { Transport } from "../lib/transport";
 import { useConsole } from "../lib/useConsole";
 import { MissionLog } from "./MissionLog";
-import { PlateMap } from "./PlateMap";
+import { CityMap } from "./CityMap";
 import { useRecordings } from "./Recordings";
 
 const LAYERS: MapLayers = { belief: true, smoke: true, forecast: false, radio: false, routes: true };
 const NONE = {};
+const SPEED = 5;
+const GLIDE_MS = 900 / SPEED;
 const nothing = () => undefined;
 
 /** Narrow screens get a recorded mission to read along with. Running a swarm needs more room. */
@@ -28,7 +30,8 @@ export function PhoneView({ first }: { first: string | null }) {
             समन्वय
           </span>
         </h1>
-        <p className="mt-0.5 text-xs text-ink-2">
+        <p className="mt-1 text-xl font-semibold">Rescue drones that know when to ask</p>
+        <p className="mt-1 text-xs text-ink-2">
           A simulated rescue swarm, recorded. Running a mission yourself needs a window at least 900 pixels wide.{" "}
           <a href="/case-study/" className="underline underline-offset-2">
             Read how it works
@@ -68,7 +71,7 @@ function Player({ transport }: { transport: Transport }) {
   const [record, setRecord] = useState<number | null>(null);
   const playing = mission?.phase === "running";
   useEffect(() => {
-    if (mission) send({ type: "SIM_CONTROL", action: "speed", speed: 5 });
+    if (mission) send({ type: "SIM_CONTROL", action: "speed", speed: SPEED });
     // Once, when the recording has loaded
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mission === null]);
@@ -76,7 +79,7 @@ function Player({ transport }: { transport: Transport }) {
   return (
     <main className="flex min-h-0 flex-1 flex-col">
       <div className="aspect-[4/3] w-full shrink-0">
-        <PlateMap
+        <CityMap
           frame={frame}
           scenario={scenario}
           layers={LAYERS}
@@ -86,7 +89,7 @@ function Player({ transport }: { transport: Transport }) {
           draft={[]}
           focus={null}
           picking={false}
-          glideMs={0}
+          glideMs={playing ? GLIDE_MS : 0}
           onCell={nothing}
           onHover={nothing}
           onAgent={nothing}

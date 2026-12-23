@@ -4,11 +4,21 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Protocol } from "pmtiles";
 import { MapLibreOverlay } from "@deck.gl/maplibre";
-import type { Layer } from "@deck.gl/core";
-import { IconLayer, LineLayer, PathLayer, SolidPolygonLayer, TextLayer } from "@deck.gl/layers";
+import { AmbientLight, DirectionalLight, type Layer, LightingEffect } from "@deck.gl/core";
+import {
+  ColumnLayer,
+  IconLayer,
+  LineLayer,
+  PathLayer,
+  ScatterplotLayer,
+  SolidPolygonLayer,
+  TextLayer,
+} from "@deck.gl/layers";
+import { SimpleMeshLayer } from "@deck.gl/mesh-layers";
 import { contours } from "d3-contour";
 import type { Cell, Grid, MapProps } from "../types";
 import type { ZoneMeta } from "../utils/coordinates";
+import { agentName } from "../lib/format";
 import { damage, placeBuildings, transformerFor, useFootprints, useZones } from "../lib/zone";
 import { type Mark, agentMarks, cross, searchPeak, routes, survivorMarks } from "../map/marks";
 import { MUMBAI_ORIENTATION_PLACES, createMumbaiMapStyle } from "../map/mapStyle";
@@ -17,37 +27,94 @@ import {
   BELIEF_FLOOR,
   INK,
   INK_3,
+  LINK,
   SAFETY,
   SMOKE_CLOSED,
   SMOKE_EDGE,
-  TERRAIN,
+  type Rgb,
   agentColour,
+  mix,
   rgb,
 } from "../map/palette";
-import { SYMBOLS, drawSymbol } from "../map/symbols";
+import { type Puff, flames, scatter, smokePuffs, softSpot } from "../map/air";
+import { MODELS, ROTORS, VIEW, isFlyer, meshOf } from "../map/models";
+import type { Symbol } from "../map/symbols";
 
 export type Camera = "plan" | "oblique" | "city";
 
 type Point2 = [number, number];
 type Point3 = [number, number, number];
 
-const BAND_M = 25; // Drawn height between altitude bands
+const CELL_M = 10;
+const BAND_M = 26; // Drawn height between altitude bands
+const RIDE_M = 5; // Drones hover this much above their band, so a parked one stands on its legs
 const BUILDING_M = 12; // Drawn height on the practice grid. Real zones use the mapped or estimated height.
-const RUBBLE_M = 2;
-const RUBBLE_COLOUR = "#7D6B54";
-const BUILDING_COLOUR = "#59636D";
-const ICON = 64;
-const PITCH = 44; // Pixels between agents that share a cell
-const FLY_MS = 700;
+const RUBBLE_M = 3;
+const STANDING: [string, string] = ["#54768D", "#B4CBD8"]; // From a low block to a tower
+const FALLEN = "#B9783F";
+const TOP_PX = 44;
+const MODEL_SCALE = 1.9;
+const PAD_M = 42; // Between agents that share a cell
+const VIEW_M = 50; // Width of a scout's look, as in the roster
+const FLY_MS = 1100;
+const TURN_DEG_S = 1.6;
+const FRAME_MS = 50; // Moving smoke and rotors do not need more than this
+const SLOW_MS = 90; // A computer that takes longer than this for a picture gets a still one
 const HOME_VIEW: Record<Camera, { zoom: number; pitch: number; bearing: number }> = {
-  oblique: { zoom: 15.9, pitch: 48, bearing: -18 },
-  plan: { zoom: 16.1, pitch: 0, bearing: 0 },
-  city: { zoom: 10.3, pitch: 0, bearing: 0 },
+  oblique: { zoom: 16.3, pitch: 56, bearing: -28 },
+  plan: { zoom: 15.9, pitch: 0, bearing: 0 },
+  city: { zoom: 10.6, pitch: 0, bearing: 0 },
 };
+const ROOM = { width: 1000, height: 640 }; // The size of map that HOME_VIEW was set for
 const ON_TOP = { depthCompare: "always", depthWriteEnabled: false } as const;
+const SEE_THROUGH = { depthWriteEnabled: false } as const;
+const AS_LIGHT = {
+  depthWriteEnabled: false,
+  blend: true,
+  blendColorSrcFactor: "src-alpha",
+  blendColorDstFactor: "one",
+  blendAlphaSrcFactor: "zero",
+  blendAlphaDstFactor: "one",
+} as const;
+const MATTE = { ambient: 0.5, diffuse: 0.75, shininess: 8, specularColor: [40, 52, 60] as Rgb };
+
+const MESHES = {
+  scout: meshOf(MODELS.scout),
+  cargo: meshOf(MODELS.cargo),
+  relay: meshOf(MODELS.relay),
+  rover: meshOf(MODELS.rover),
+};
+const DISCS = { scout: meshOf(ROTORS.scout), cargo: meshOf(ROTORS.cargo), relay: meshOf(ROTORS.relay) };
+const LOOK = meshOf(VIEW);
+type Body = keyof typeof MESHES;
+const bodyOf = (symbol: Symbol): Body => (symbol in MESHES ? (symbol as Body) : "rover");
+
+/** A low warm sun and a cool sky. */
+const lighting = () =>
+  new LightingEffect({
+    sky: new AmbientLight({ color: [170, 205, 240], intensity: 0.85 }),
+    sun: new DirectionalLight({ color: [255, 226, 190], intensity: 1.35, direction: [1.4, 1, -1.5] }),
+    bounce: new DirectionalLight({ color: [110, 160, 220], intensity: 0.45, direction: [-1, -0.6, -0.6] }),
+  });
 
 maplibregl.setWorkerUrl(workerUrl);
 maplibregl.addProtocol("pmtiles", new Protocol().tile);
+
+/** The camera for a map of this size: a wide window comes closer, a narrow one steps back. */
+function viewFor(camera: Camera, box: HTMLElement) {
+  const home = HOME_VIEW[camera];
+  const fit = Math.min(box.clientWidth / ROOM.width, box.clientHeight / ROOM.height);
+  return camera === "city" ? home : { ...home, zoom: home.zoom + Math.log2(Math.max(0.4, fit)) };
+}
+
+/** Degrees that a model turns about the vertical to point the way the agent last moved. */
+function heading(trail: Cell[] | undefined, route: Cell[]): number {
+  const now = trail?.at(-1);
+  const before = trail?.filter((c) => now && (c[0] !== now[0] || c[1] !== now[1])).at(-1);
+  const [from, to] = before ? [before, now] : [now ?? route[0], route[1]];
+  if (!from || !to) return 0;
+  return (Math.atan2(-(to[0] - from[0]), -(to[1] - from[1])) * 180) / Math.PI;
+}
 
 /** Conversions from grid cells to positions on the map, for one zone. */
 function geometry(middle: Point2) {
@@ -70,6 +137,10 @@ function geometry(middle: Point2) {
     centre,
     bands,
     raised: (cell: Cell, height: number): Point3 => [...centre(cell), height],
+    metresEast: ([x, y]: Cell, metres: number, height: number): Point3 => [
+      ...lonLat(x + 0.5 + metres / CELL_M, y + 0.5),
+      height,
+    ],
     square: (x: number, y: number): Point2[] => [
       lonLat(x, y),
       lonLat(x + 1, y),
@@ -81,34 +152,62 @@ function geometry(middle: Point2) {
   };
 }
 
-function symbolAtlas(): string {
-  const canvas = document.createElement("canvas");
-  canvas.width = ICON * SYMBOLS.length;
-  canvas.height = ICON;
-  const ctx = canvas.getContext("2d");
-  if (ctx) SYMBOLS.forEach((s, i) => drawSymbol(ctx, s, (i + 0.5) * ICON, ICON / 2, ICON * 0.42, INK, "transparent"));
-  return canvas.toDataURL();
+const SPOT = { spot: { x: 0, y: 0, width: 128, height: 128, mask: true } };
+
+/** Terrain of one kind as a grid of 0 and 1, softened, so that its outline is a shoreline and not a staircase. */
+function softened(terrain: string[][], kind: string): Grid {
+  const is = (x: number, y: number) => {
+    const row = terrain[Math.max(0, Math.min(terrain.length - 1, y))];
+    return row?.[Math.max(0, Math.min(row.length - 1, x))] === kind ? 1 : 0;
+  };
+  return terrain.map((row, y) =>
+    row.map(
+      (_, x) =>
+        (4 * is(x, y) +
+          2 * (is(x - 1, y) + is(x + 1, y) + is(x, y - 1) + is(x, y + 1)) +
+          is(x - 1, y - 1) +
+          is(x + 1, y - 1) +
+          is(x - 1, y + 1) +
+          is(x + 1, y + 1)) /
+        16,
+    ),
+  );
 }
-const ICONS = Object.fromEntries(
-  SYMBOLS.map((s, i) => [s, { x: i * ICON, y: 0, width: ICON, height: ICON, mask: true }]),
-);
 
 interface MumbaiMapProps extends MapProps {
   camera: Camera;
   follow: boolean;
+  tour?: boolean; // Turns slowly round the area until somebody touches the map
   onFailure: (reason: string) => void;
 }
 
 /** The mission area in 3D, placed on the offline map of Mumbai. Give it a new key for a new zone. */
 export function MumbaiMap(props: MumbaiMapProps) {
-  const { frame, scenario, layers, selected, trails, preview, draft, focus, picking, glideMs, camera, follow } = props;
+  const {
+    frame,
+    scenario,
+    layers,
+    selected,
+    trails,
+    preview,
+    draft,
+    focus,
+    picking,
+    glideMs,
+    camera,
+    follow,
+    tour = false,
+  } = props;
   const box = useRef<HTMLDivElement | null>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const overlay = useRef<MapLibreOverlay | null>(null);
   const [ready, setReady] = useState(false);
-  const atlas = useMemo(symbolAtlas, []);
+  const spot = useMemo(softSpot, []);
+  const still = useRef<Layer[]>([]);
   const zones = useZones();
-  const [{ zone, lonLat, centre, raised, square, bands, outlines }] = useState(() => geometry(scenario.zone_centre));
+  const [{ zone, lonLat, centre, raised, metresEast, square, bands, outlines }] = useState(() =>
+    geometry(scenario.zone_centre),
+  );
   const footprints = useFootprints(scenario.zone, scenario.zone_mapped);
   const [cols, rows] = scenario.grid_size;
   const buildings = useMemo(() => placeBuildings(footprints, [cols, rows]), [footprints, cols, rows]);
@@ -125,14 +224,16 @@ export function MumbaiMap(props: MumbaiMapProps) {
         container: box.current,
         style: createMumbaiMapStyle(zone.getBoundaryPolygonLonLat()),
         center: latest.current.scenario.zone_centre,
-        ...HOME_VIEW[latest.current.camera],
-        maxPitch: 65,
+        ...viewFor(latest.current.camera, box.current),
+        maxPitch: 72,
+        canvasContextAttributes: { antialias: true },
         attributionControl: false,
       });
     } catch (error) {
       latest.current.onFailure(error instanceof Error ? error.message : String(error));
       return;
     }
+    created.setPadding({ top: TOP_PX, bottom: 0, left: 0, right: 0 }); // The view buttons lie over the top edge
     map.current = created;
     created.getCanvas().addEventListener("webglcontextlost", () => {
       // Closing the map also drops its context, and that is not a failure.
@@ -147,7 +248,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
       // The label font must be in memory before deck.gl draws its letters.
       void document.fonts.load('500 12px "IBM Plex Mono"').then(() => {
         if (map.current !== created) return;
-        overlay.current = new MapLibreOverlay({ interleaved: true, layers: [] });
+        overlay.current = new MapLibreOverlay({ interleaved: true, layers: [], effects: [lighting()] });
         created.addControl(overlay.current);
         setReady(true);
       });
@@ -156,7 +257,12 @@ export function MumbaiMap(props: MumbaiMapProps) {
       const cell = cellAt(e.lngLat);
       const hit = latest.current.picking
         ? null
-        : overlay.current?.pickObject({ x: e.point.x, y: e.point.y, radius: 10, layerIds: ["agents"] });
+        : overlay.current?.pickObject({
+            x: e.point.x,
+            y: e.point.y,
+            radius: 10,
+            layerIds: ["agents-scout", "agents-cargo", "agents-relay", "agents-rover"],
+          });
       const mark = hit?.object as Mark | undefined;
       if (mark?.agent) latest.current.onAgent(mark.agent);
       else if (cell) latest.current.onCell(cell);
@@ -171,9 +277,10 @@ export function MumbaiMap(props: MumbaiMapProps) {
   }, [zone]);
 
   useEffect(() => {
+    if (!box.current) return;
     map.current?.flyTo({
       center: camera === "city" ? [72.87, 19.02] : latest.current.scenario.zone_centre,
-      ...HOME_VIEW[camera],
+      ...viewFor(camera, box.current),
       duration: latest.current.glideMs === 0 ? 0 : FLY_MS,
     });
   }, [camera]);
@@ -193,63 +300,129 @@ export function MumbaiMap(props: MumbaiMapProps) {
   }, [picking, ready]);
 
   const ground = useMemo<Layer[]>(() => {
-    const cells = frame.terrain.flatMap((row, y) =>
-      row.map((kind, x) => ({ kind, key: `${x},${y}`, polygon: square(x, y) })),
-    );
-    // Real buildings fall cell by cell. Loose rubble, and every block of the practice grid, is a plain cell.
+    const mapped = buildings.length > 0;
     const covered = new Set(buildings.flatMap((b) => b.cells.map((c) => c.join())));
-    const plain = cells
-      .filter((c) => c.kind === "rubble" || (c.kind === "building" && buildings.length === 0))
-      .filter((c) => !covered.has(c.key))
-      .map((c) => ({
-        polygon: c.polygon,
-        height: c.kind === "rubble" ? RUBBLE_M : BUILDING_M,
-        colour: c.kind === "rubble" ? RUBBLE_COLOUR : BUILDING_COLOUR,
-      }));
-    const standing = buildings.map((b) => {
-      const lost = damage(b, frame.terrain);
-      return {
-        polygon: b.lonlat,
-        height: lost * RUBBLE_M + (1 - lost) * b.height_m,
-        colour: lost > 0 ? RUBBLE_COLOUR : BUILDING_COLOUR,
-      };
-    });
+    const cells = frame.terrain.flatMap((row, y) => row.map((kind, x) => ({ kind, x, y })));
+    // On a mapped area the streets come from the map below. The practice grid has none, so its cells are drawn.
+    const streets = mapped ? [] : cells.filter((c) => c.kind === "road");
+    const heap = cells
+      .filter((c) => c.kind === "rubble" && !covered.has(`${c.x},${c.y}`))
+      .flatMap(({ x, y }) =>
+        [0, 1, 2, 3].map((n) => {
+          const [a, b, c] = [scatter(x, y, n), scatter(x, y, n + 5), scatter(x, y, n + 9)];
+          const [left, top, size] = [x + 0.62 * a, y + 0.62 * b, 0.25 + 0.3 * c];
+          return {
+            polygon: [
+              lonLat(left, top + 0.2 * size),
+              lonLat(left + size, top),
+              lonLat(left + 0.9 * size, top + size),
+              lonLat(left + 0.1 * size, top + 0.8 * size),
+            ],
+            height: 0.8 + 3.4 * b,
+            colour: mix(FALLEN, "#5F4A3A", c),
+          };
+        }),
+      );
+    const blocks = mapped
+      ? buildings.map((b, i) => {
+          const lost = damage(b, frame.terrain);
+          const height = lost * RUBBLE_M + (1 - lost) * b.height_m;
+          return {
+            polygon: b.lonlat,
+            height,
+            colour:
+              lost > 0 ? mix(FALLEN, "#6E5340", scatter(i, 0, 0)) : mix(...STANDING, Math.min(1, b.height_m / 45)),
+          };
+        })
+      : cells
+          .filter((c) => c.kind === "building")
+          .map((c) => ({ polygon: square(c.x, c.y), height: BUILDING_M, colour: mix(...STANDING, 0.3) }));
+    const roofs = blocks.map((b) => ({
+      path: [...b.polygon, b.polygon[0] ?? [0, 0]].map((p): Point3 => [p[0], p[1], b.height + 0.4]),
+      fallen: b.height < 6,
+    }));
+    const water = bands(softened(frame.terrain, "water"), [0.45]);
     return [
       new SolidPolygonLayer({
-        id: "ground",
-        data: cells,
-        getPolygon: (c) => c.polygon,
-        getFillColor: (c) => rgb(TERRAIN[c.kind] ?? "#1B2025"),
+        id: "floor",
+        data: [{ polygon: [lonLat(0, 0), lonLat(cols, 0), lonLat(cols, rows), lonLat(0, rows)] }],
+        getPolygon: (d) => d.polygon,
+        getFillColor: [38, 74, 98, mapped ? 80 : 255],
         extruded: false,
+        parameters: SEE_THROUGH,
+      }),
+      new SolidPolygonLayer({
+        id: "streets",
+        data: streets,
+        getPolygon: (c) => square(c.x, c.y),
+        getFillColor: [62, 96, 118],
+        extruded: false,
+        parameters: SEE_THROUGH,
+      }),
+      new SolidPolygonLayer({
+        id: "water",
+        data: water,
+        getPolygon: (d) => d.rings,
+        getFillColor: [28, 132, 184, 215],
+        extruded: false,
+        parameters: SEE_THROUGH,
+      }),
+      new PathLayer({
+        id: "shore",
+        data: water.flatMap((d) => d.rings.map((path) => ({ path }))),
+        getPath: (d) => d.path,
+        getColor: [150, 222, 255, 190],
+        getWidth: 1.5,
+        widthUnits: "pixels",
+        parameters: SEE_THROUGH,
       }),
       new SolidPolygonLayer({
         id: "blocks",
-        data: [...plain, ...standing],
+        data: [...blocks, ...heap],
         getPolygon: (c) => c.polygon,
-        getFillColor: (c) => rgb(c.colour),
+        getFillColor: (c) => c.colour,
         getElevation: (c) => c.height,
         extruded: true,
-        material: { ambient: 0.55, diffuse: 0.5, shininess: 1, specularColor: [0, 0, 0] },
+        material: MATTE,
+      }),
+      new PathLayer({
+        id: "roofs",
+        data: roofs,
+        getPath: (d) => d.path,
+        getColor: (d) => (d.fallen ? [255, 190, 130, 120] : [214, 236, 250, 105]),
+        getWidth: 1,
+        widthUnits: "pixels",
+        parameters: SEE_THROUGH,
       }),
     ];
-  }, [frame.terrain, buildings, square]);
+  }, [frame.terrain, buildings, square, bands, lonLat, cols, rows]);
 
   const belief = useMemo(() => {
     const high = searchPeak(frame.belief_heatmap);
     return bands(
       frame.belief_heatmap,
-      [0.15, 0.35, 0.55, 0.75].map((share) => share * high),
+      [0.2, 0.45, 0.7].map((share) => share * high),
     );
   }, [frame.belief_heatmap, bands]);
   const beliefTop = Math.max(...belief.map((b) => b.level), BELIEF_FLOOR);
-  const smoke = useMemo(() => bands(frame.plume, [0.1, SMOKE_EDGE, 0.35, SMOKE_CLOSED, 0.7]), [frame.plume, bands]);
   const smokeEdge = useMemo(() => outlines(frame.plume, SMOKE_CLOSED), [frame.plume, outlines]);
+  const smokeThin = useMemo(() => outlines(frame.plume, SMOKE_EDGE), [frame.plume, outlines]);
   const smokeAhead = useMemo(() => outlines(frame.plume_forecast, SMOKE_CLOSED), [frame.plume_forecast, outlines]);
+  const { fire } = scenario;
+  const smoke = useMemo(() => smokePuffs(frame.plume, fire), [frame.plume, fire]);
+  const burning = useMemo(() => {
+    if (!fire) return 0;
+    const near = frame.plume
+      .slice(Math.max(0, fire[1] - 2), fire[1] + 3)
+      .map((row) => row.slice(Math.max(0, fire[0] - 2), fire[0] + 3));
+    return Math.min(1, Math.max(0, ...near.flat()));
+  }, [frame.plume, fire]);
 
   useEffect(() => {
     if (!ready || !overlay.current) return;
     if (camera === "city") {
-      overlay.current.setProps({ layers: cityLayers(zones, scenario.zone) });
+      still.current = cityLayers(zones, scenario.zone);
+      overlay.current.setProps({ layers: still.current });
       return;
     }
     const line = <T,>(
@@ -259,6 +432,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
       colour: (d: T) => string,
       px = 2,
       alpha = 255,
+      parameters: typeof ON_TOP | typeof SEE_THROUGH = ON_TOP,
     ) =>
       new PathLayer<T>({
         id,
@@ -267,47 +441,126 @@ export function MumbaiMap(props: MumbaiMapProps) {
         getColor: (d) => [...rgb(colour(d)), alpha],
         getWidth: px,
         widthUnits: "pixels",
+        capRounded: true,
+        jointRounded: true,
+        parameters,
+      });
+    const [base, ...agents] = agentMarks(frame, scenario, selected);
+    const people = survivorMarks(frame);
+    const flies = (m: Mark) => isFlyer(m.symbol) && m.colour !== SAFETY;
+    const height = (m: Mark) => (flies(m) ? m.band * BAND_M + RIDE_M : 0);
+    const place = (m: Mark, up = height(m)): Point3 => metresEast(m.cell, m.nudge * PAD_M, up);
+    const markOf = new Map(agents.map((m) => [m.id, m]));
+    const ends = (id: string): Point3 | null => {
+      const mark = markOf.get(id);
+      return id === "base" ? raised(scenario.base, 8) : mark ? place(mark) : null;
+    };
+    const edges = frame.radio_edges.flatMap(([a, b]) => {
+      const [from, to] = [ends(a), ends(b)];
+      return from && to ? [{ from, to }] : [];
+    });
+    const altitude = (id: string) => {
+      const mark = markOf.get(id);
+      return mark ? Math.max(1.5, height(mark)) : 1.5;
+    };
+    const turns = new Map(
+      agents.map((m) => [m.id, heading(trails[m.id], frame.agents[m.id]?.route.slice(0, 2) ?? [])]),
+    );
+    const moving = { getPosition: glideMs };
+    const names = (id: string, data: Mark[], transitions: Record<string, number>) =>
+      new TextLayer<Mark>({
+        id,
+        data,
+        getText: (m) =>
+          m.agent ? `${agentName(m.agent)}${m.label.replace(/^\S+/, "")}` : m.id === "base" ? "Base" : m.label,
+        getPosition: (m) =>
+          m.agent
+            ? place(m, height(m) + 14)
+            : m.id === "base"
+              ? raised(m.cell, 0)
+              : raised(m.cell, m.symbol === "confirmed" ? 64 : 40),
+        // Agents parked side by side take turns to stand higher, so that no label covers the next.
+        getPixelOffset: (m) => (m.id === "base" ? [0, 26] : [0, m.nudge > 0 && m.nudge % 2 === 0 ? -40 : -14]),
+        getColor: (m) =>
+          m.agent && m.labelColour === INK
+            ? rgb(m.colour)
+            : m.agent
+              ? rgb(m.labelColour)
+              : m.id === "base"
+                ? rgb(INK_3)
+                : [12, 24, 34],
+        getSize: 13,
+        fontFamily: "IBM Plex Sans",
+        fontWeight: 600,
+        background: true,
+        getBackgroundColor: (m) => (m.agent || m.id === "base" ? [9, 22, 33, 215] : [...rgb(m.colour), 240]),
+        backgroundPadding: [6, 3],
+        transitions,
         parameters: ON_TOP,
       });
-    const agents = agentMarks(frame, scenario, selected);
-    const height = (m: Mark) => m.band * BAND_M;
-    const marks = [...survivorMarks(frame), ...agents];
-    const hatch = frame.no_fly.map(([x, y]) => ({ path: [lonLat(x, y + 1), lonLat(x + 1, y)] }));
-    const heightOf = (id: string) => BAND_M * (frame.agents[id]?.alt_band ?? 0);
-    const edges = frame.radio_edges.flatMap(([a, b]) => {
-      const ends = [a, b].map((id) => (id === "base" ? scenario.base : frame.agents[id]?.pos));
-      return ends[0] && ends[1] ? [{ from: raised(ends[0], heightOf(a)), to: raised(ends[1], heightOf(b)) }] : [];
-    });
     const shown: Layer[] = [...ground];
     if (layers.belief) {
-      // Lines, not a tint: shaded buildings would look like rubble.
       shown.push(
-        new PathLayer({
+        new SolidPolygonLayer({
           id: "belief",
+          data: belief,
+          getPolygon: (d) => d.rings,
+          getFillColor: [...rgb(ATTENTION), 30],
+          parameters: SEE_THROUGH,
+        }),
+        new PathLayer({
+          id: "belief-edge",
           data: belief.flatMap(({ level, rings }) => rings.map((path) => ({ level, path }))),
           getPath: (d) => d.path,
-          getColor: (d) => [...rgb(ATTENTION), 70 + 185 * (d.level / beliefTop)],
-          getWidth: 1,
+          getColor: (d) => [...rgb(ATTENTION), 40 + 150 * (d.level / beliefTop)],
+          getWidth: 1.5,
           widthUnits: "pixels",
-          parameters: ON_TOP,
+          parameters: SEE_THROUGH,
         }),
       );
     }
+    const loop = (inset: number) => [
+      lonLat(-inset, -inset),
+      lonLat(cols + inset, -inset),
+      lonLat(cols + inset, rows + inset),
+      lonLat(-inset, rows + inset),
+      lonLat(-inset, -inset),
+    ];
+    shown.push(
+      line(
+        "edge",
+        [{ path: loop(0.4) }],
+        (d) => d.path,
+        () => "#9CCBE6",
+        2,
+        200,
+        SEE_THROUGH,
+      ),
+      line(
+        "no-fly",
+        frame.no_fly.map(([x, y]) => ({ path: [lonLat(x, y + 1), lonLat(x + 1, y)] })),
+        (d) => d.path,
+        () => SAFETY,
+        1.5,
+      ),
+    );
     if (layers.smoke) {
       shown.push(
-        new SolidPolygonLayer({
-          id: "smoke",
-          data: smoke,
-          getPolygon: (d) => d.rings,
-          getFillColor: [...rgb(SAFETY), 38],
-          parameters: ON_TOP,
-        }),
+        line(
+          "smoke-thin",
+          smokeThin,
+          (d) => d.path,
+          () => SAFETY,
+          1,
+          110,
+          SEE_THROUGH,
+        ),
         line(
           "smoke-closed",
           smokeEdge,
           (d) => d.path,
           () => SAFETY,
-          1.5,
+          2.5,
         ),
       );
     }
@@ -317,34 +570,38 @@ export function MumbaiMap(props: MumbaiMapProps) {
           "smoke-ahead",
           smokeAhead,
           (d) => d.path,
-          () => SAFETY,
-          1,
-          150,
+          () => ATTENTION,
+          1.5,
+          170,
         ),
       );
+    if (base) {
+      shown.push(
+        new ScatterplotLayer<Mark>({
+          id: "pad",
+          data: [base],
+          getPosition: (m) => raised(m.cell, 0.6),
+          getRadius: 17,
+          getFillColor: [12, 28, 42, 230],
+          getLineColor: rgb(INK),
+          stroked: true,
+          getLineWidth: 1.6,
+          parameters: SEE_THROUGH,
+        }),
+      );
+    }
     shown.push(
-      line(
-        "edge",
-        [{ path: [lonLat(0, 0), lonLat(cols, 0), lonLat(cols, rows), lonLat(0, rows), lonLat(0, 0)] }],
-        (d) => d.path,
-        () => INK_3,
-        1,
-      ),
-      line(
-        "no-fly",
-        hatch,
-        (d) => d.path,
-        () => SAFETY,
-        1,
-      ),
-      line(
-        "trails",
-        Object.entries(trails),
-        ([, t]) => t.map(centre),
-        ([id]) => agentColour(id),
-        1,
-        110,
-      ),
+      new LineLayer({
+        id: "trails",
+        data: Object.entries(trails).flatMap(([id, t]) =>
+          t.slice(1).map((to, i) => ({ id, from: t[i] ?? to, to, age: (i + 1) / t.length })),
+        ),
+        getSourcePosition: (d) => raised(d.from, altitude(d.id)),
+        getTargetPosition: (d) => raised(d.to, altitude(d.id)),
+        getColor: (d) => [...rgb(agentColour(d.id)), 230 * d.age ** 1.5],
+        getWidth: (d) => 1 + 4 * d.age,
+        parameters: SEE_THROUGH,
+      }),
     );
     if (layers.radio) {
       shown.push(
@@ -353,9 +610,9 @@ export function MumbaiMap(props: MumbaiMapProps) {
           data: edges,
           getSourcePosition: (d) => d.from,
           getTargetPosition: (d) => d.to,
-          getColor: rgb(INK_3),
-          getWidth: 1,
-          parameters: ON_TOP,
+          getColor: [...rgb(LINK), 150],
+          getWidth: 1.2,
+          parameters: SEE_THROUGH,
         }),
       );
     }
@@ -365,82 +622,139 @@ export function MumbaiMap(props: MumbaiMapProps) {
         line(
           "old-routes",
           old,
-          (a) => a.ghost_route.map(centre),
+          (a) => a.ghost_route.map((c) => raised(c, altitude(a.id))),
           (a) => agentColour(a.id),
           1,
-          80,
+          70,
+        ),
+        line(
+          "routes-shade",
+          routes({ frame, selected }),
+          (r) => r.path.map((c) => raised(c, altitude(r.id))),
+          () => "#07131D",
+          5,
+          130,
         ),
         line(
           "routes",
           routes({ frame, selected }),
-          (r) => r.path.map(centre),
+          (r) => r.path.map((c) => raised(c, altitude(r.id))),
           (r) => agentColour(r.id),
-          2,
+          2.5,
+          235,
         ),
       );
     }
+    const looking = agents.filter(
+      (m) => m.symbol === "scout" && m.band > 0 && flies(m) && frame.agents[m.id]?.status === "executing",
+    );
     shown.push(
+      line(
+        "preview-shade",
+        (preview?.routes ?? []).map((path) => ({ path })),
+        (d) => d.path.map((c) => raised(c, 6)),
+        () => "#07131D",
+        8,
+        150,
+      ),
       line(
         "preview",
         (preview?.routes ?? []).map((path) => ({ path })),
-        (d) => d.path.map(centre),
+        (d) => d.path.map((c) => raised(c, 6)),
         () => ATTENTION,
-        3,
+        4,
       ),
       line(
         "losses",
         (preview?.losses ?? []).flatMap(({ cell }) => cross(cell).map((path) => ({ path }))),
-        (d) => d.path.map(centre),
+        (d) => d.path.map((c) => raised(c, 8)),
         () => SAFETY,
-        3,
+        5,
       ),
       line(
         "draft",
         draft.length > 0 ? [{ path: [...draft, draft[0] ?? [0, 0]] }] : [],
         (d) => d.path.map(centre),
         () => SAFETY,
+        3,
       ),
+      new ScatterplotLayer<Mark>({
+        id: "rings",
+        data: people,
+        getPosition: (m) => raised(m.cell, 0.8),
+        getRadius: 11,
+        getFillColor: (m) => [...rgb(m.colour), 70],
+        getLineColor: (m) => rgb(m.colour),
+        stroked: true,
+        lineWidthUnits: "pixels",
+        getLineWidth: 2.5,
+        parameters: ON_TOP,
+      }),
+      new ColumnLayer<Mark>({
+        id: "beacons",
+        data: people,
+        getPosition: (m) => raised(m.cell, 0),
+        radius: 1.6,
+        diskResolution: 8,
+        getElevation: (m) => (m.symbol === "confirmed" ? 62 : 38),
+        getFillColor: (m) => [...rgb(m.colour), 210],
+        material: false,
+        parameters: ON_TOP,
+      }),
       new LineLayer<Mark>({
         id: "tethers",
-        data: agents.filter((m) => m.band > 0),
-        getSourcePosition: (m) => raised(m.cell, 0),
-        getTargetPosition: (m) => raised(m.cell, height(m)),
-        getColor: (m) => rgb(m.colour),
+        data: agents.filter((m) => height(m) > RIDE_M),
+        getSourcePosition: (m) => place(m, 0),
+        getTargetPosition: (m) => place(m),
+        getColor: (m) => [...rgb(m.colour), 120],
         getWidth: 1,
         transitions: { getSourcePosition: glideMs, getTargetPosition: glideMs },
-        parameters: ON_TOP,
+        parameters: SEE_THROUGH,
       }),
-      new IconLayer<Mark>({
-        id: "agents",
-        data: marks,
-        iconAtlas: atlas,
-        iconMapping: ICONS,
-        getIcon: (m) => m.symbol,
-        getPosition: (m) => raised(m.cell, height(m)),
-        getPixelOffset: (m) => [m.nudge * PITCH, 0],
-        getColor: (m) => rgb(m.colour),
-        getSize: 20,
-        pickable: true,
-        transitions: { getPosition: glideMs },
-        parameters: ON_TOP,
+      new SimpleMeshLayer<Mark>({
+        id: "look",
+        data: looking,
+        mesh: LOOK,
+        getPosition: (m) => place(m, height(m) - 2),
+        getScale: (m) => [VIEW_M, VIEW_M, height(m) - 2],
+        getColor: (m) => [...rgb(m.colour), 44],
+        material: false,
+        transitions: moving,
+        parameters: SEE_THROUGH,
       }),
-      new TextLayer<Mark>({
-        id: "labels",
-        data: marks,
-        getText: (m) => m.label,
-        getPosition: (m) => raised(m.cell, height(m)),
-        getPixelOffset: (m) => [m.nudge * PITCH + 13, 0],
-        getColor: (m) => rgb(m.labelColour),
-        getSize: 12,
-        fontFamily: "IBM Plex Mono",
-        fontWeight: 500,
-        getTextAnchor: "start",
-        background: true,
-        getBackgroundColor: [16, 18, 21, 190],
-        backgroundPadding: [2, 0],
-        transitions: { getPosition: glideMs },
-        parameters: ON_TOP,
-      }),
+      ...(Object.keys(MESHES) as Body[]).map(
+        (body) =>
+          new SimpleMeshLayer<Mark>({
+            id: `agents-${body}`,
+            data: agents.filter((m) => bodyOf(m.symbol) === body),
+            mesh: MESHES[body],
+            sizeScale: MODEL_SCALE,
+            getPosition: (m) => place(m, height(m) + (isFlyer(m.symbol) && flies(m) ? 0 : 1)),
+            getOrientation: (m) => [0, turns.get(m.id) ?? 0, m.colour === SAFETY ? 24 : 0],
+            getColor: (m) => rgb(m.colour),
+            material: { ambient: 0.75, diffuse: 0.6, shininess: 30, specularColor: [90, 90, 90] },
+            pickable: true,
+            transitions: moving,
+          }),
+      ),
+      ...(Object.keys(DISCS) as (keyof typeof DISCS)[]).map(
+        (body) =>
+          new SimpleMeshLayer<Mark>({
+            id: `rotors-${body}`,
+            data: agents.filter((m) => m.symbol === body && flies(m)),
+            mesh: DISCS[body],
+            sizeScale: MODEL_SCALE,
+            getPosition: (m) => place(m),
+            getOrientation: (m) => [0, turns.get(m.id) ?? 0, 0],
+            getColor: [235, 246, 255, 78],
+            material: false,
+            transitions: moving,
+            parameters: SEE_THROUGH,
+          }),
+      ),
+      // A label glides from the one with the same place in the list. Survivors come and go, so theirs stand still.
+      names("labels-people", people, {}),
+      names("labels", [...(base ? [base] : []), ...agents], moving),
     );
     if (focus) {
       const [x, y] = focus;
@@ -457,9 +771,11 @@ export function MumbaiMap(props: MumbaiMapProps) {
           [{ path: ring }],
           (d) => d.path,
           () => ATTENTION,
+          3,
         ),
       );
     }
+    still.current = shown;
     overlay.current.setProps({ layers: shown });
   }, [
     ready,
@@ -474,18 +790,109 @@ export function MumbaiMap(props: MumbaiMapProps) {
     draft,
     focus,
     glideMs,
-    atlas,
     ground,
     belief,
     beliefTop,
-    smoke,
     smokeEdge,
+    smokeThin,
     smokeAhead,
     cols,
     rows,
     centre,
     lonLat,
     raised,
+    metresEast,
+  ]);
+
+  // Smoke, fire and the slow turn move between messages. Everything else waits for the planner.
+  useEffect(() => {
+    if (!ready || camera === "city") return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let [turning, slow, last, frameId] = [tour && !calm, 0, performance.now(), 0];
+    const stop = () => {
+      turning = false;
+    };
+    const touched = ["mousedown", "wheel", "touchstart"] as const;
+    const target = map.current;
+    touched.forEach((kind) => target?.on(kind, stop));
+    const puffs = (id: string, data: Puff[], light: boolean, time: number) =>
+      new IconLayer<Puff>({
+        id,
+        data,
+        iconAtlas: spot,
+        iconMapping: SPOT,
+        getIcon: () => "spot",
+        getPosition: (p) =>
+          raised(
+            [
+              p.cell[0] - 0.5 + 0.35 * Math.sin(0.5 * time + p.phase),
+              p.cell[1] - 0.5 + 0.35 * Math.cos(0.4 * time + p.phase),
+            ],
+            p.height + (light ? 0 : 2.5 * Math.sin(0.6 * time + 2 * p.phase)),
+          ),
+        getSize: (p) => p.size,
+        sizeUnits: "meters",
+        getColor: (p) => p.colour,
+        updateTriggers: { getPosition: time },
+        parameters: light ? AS_LIGHT : SEE_THROUGH,
+      });
+    const draw = (time: number) => {
+      if (!overlay.current) return;
+      const air: Layer[] = [];
+      if (fire && burning > 0.05) {
+        const flicker = 0.85 + 0.15 * Math.sin(9 * time) * Math.sin(5.3 * time);
+        air.push(
+          new ScatterplotLayer({
+            id: "firelight",
+            data: [92, 80, 69, 58, 48, 38, 29, 21, 13],
+            getPosition: () => raised(fire, 0.9),
+            getRadius: (r: number) => r * (0.6 + 0.4 * burning),
+            getFillColor: [255, 120, 40, 24 * flicker],
+            updateTriggers: { getFillColor: flicker },
+            parameters: AS_LIGHT,
+          }),
+          puffs("flames", flames(fire, burning, time), true, time),
+        );
+      }
+      if (latest.current.layers.smoke) air.push(puffs("smoke", smoke, false, time));
+      const at = still.current.findIndex((l) => l.id === "rings");
+      overlay.current.setProps({ layers: [...still.current.slice(0, at), ...air, ...still.current.slice(at)] });
+    };
+    draw(last / 1000);
+    if (calm) return;
+    const tick = (now: number) => {
+      const gap = now - last;
+      if (gap >= FRAME_MS) {
+        slow = gap > SLOW_MS ? slow + 1 : Math.max(0, slow - 1);
+        if (slow > 12) return; // The mission matters more than the smoke
+        last = now;
+        draw(now / 1000);
+        if (turning && target && !target.isMoving()) target.setBearing(target.getBearing() + (TURN_DEG_S * gap) / 1000);
+      }
+      frameId = requestAnimationFrame(tick);
+    };
+    frameId = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frameId);
+      touched.forEach((kind) => target?.off(kind, stop));
+    };
+    // `still` is a ref, but its new layers must be drawn together with the smoke
+  }, [
+    ready,
+    camera,
+    tour,
+    fire,
+    burning,
+    smoke,
+    spot,
+    raised,
+    layers.smoke,
+    frame,
+    preview,
+    draft,
+    focus,
+    selected,
+    ground,
   ]);
 
   return (

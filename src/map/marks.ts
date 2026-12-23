@@ -1,7 +1,7 @@
 import type { Cell, Frame, MapProps, Scenario } from "../types";
 import { agentLabel } from "../lib/format";
 import type { Symbol } from "./symbols";
-import { ATTENTION, BELIEF_FLOOR, INK, INK_3, SAFETY, agentColour } from "./palette";
+import { ATTENTION, BELIEF_FLOOR, FACT, INK, INK_3, SAFETY, agentColour } from "./palette";
 
 const REPORTED = 0.25; // The planner sends an agent to check a cell from here
 const PARKED_CELLS = 1.5;
@@ -66,7 +66,7 @@ export function survivorMarks(frame: Frame): Mark[] {
         agent: null,
         cell: d.cell,
         symbol: confirmed ? "confirmed" : "unconfirmed",
-        colour: aided ? "#74B08C" : confirmed ? SAFETY : ATTENTION,
+        colour: aided ? FACT : confirmed ? SAFETY : ATTENTION,
         label: aided ? "aided" : confirmed ? (d.urgency ?? "confirmed") : `${(100 * d.posterior).toFixed(0)} %`,
         labelColour: INK,
         band: 0,

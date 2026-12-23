@@ -1,5 +1,5 @@
 import type { AgentState, Frame, RosterRow } from "../types";
-import { clock, percent, taskLabel, agentInk } from "../lib/format";
+import { agentName, clock, percent, taskLabel, agentInk } from "../lib/format";
 
 const STATUS: Record<AgentState["status"], string> = {
   idle: "idle",
@@ -34,7 +34,7 @@ export function AgentTable({ frame, roster, selected, onSelect }: AgentTableProp
     <section aria-labelledby="agents-title" className="border-b border-rule">
       <div className="panel-head">
         <h2 id="agents-title">Agents</h2>
-        <span className="text-xs text-ink-2">
+        <span className="text-sm font-normal text-ink-2">
           <span className="figure">{agents.length - out - Math.max(0, silent)}</span> in contact
           {silent > 0 && (
             <span className="text-attention">
@@ -61,21 +61,21 @@ export function AgentTable({ frame, roster, selected, onSelect }: AgentTableProp
                 aria-pressed={selected === agent.id}
                 title={row?.name}
                 onClick={() => onSelect(selected === agent.id ? null : agent.id)}
-                className={`grid min-h-[38px] w-full grid-cols-[64px_1fr_92px_52px] items-center gap-2 border-t border-rule px-3 text-left text-xs ${
+                className={`grid min-h-[50px] py-1 w-full grid-cols-[72px_1fr_72px_52px] items-center gap-3 border-t border-rule px-4 text-left text-sm ${
                   selected === agent.id ? "bg-surface-raised" : "hover:bg-surface-raised"
                 }`}
               >
-                <span className="figure text-sm" style={{ color: agentInk(agent.id) }}>
-                  {agent.id}
+                <span className="figure text-base font-semibold" style={{ color: agentInk(agent.id) }}>
+                  {agentName(agent.id)}
                 </span>
                 <span className={gone ? "text-safety" : "text-ink-2"}>
                   {workOf(agent, row)}
                   {!agent.connected && !gone && (
-                    <span className="block text-attention">
+                    <span className="block text-xs text-attention">
                       last heard <span className="figure">{clock(agent.last_heard_t)}</span>
                       {lease !== null && (
                         <>
-                          , {lease > 0 ? "holds its task for " : "lease run out "}
+                          , {lease > 0 ? "task held " : "lease run out "}
                           {lease > 0 && <span className="figure">{clock(lease)}</span>}
                         </>
                       )}
@@ -83,7 +83,7 @@ export function AgentTable({ frame, roster, selected, onSelect }: AgentTableProp
                   )}
                 </span>
                 <span
-                  className="relative h-2 bg-rule"
+                  className="relative h-3 bg-rule"
                   title={`Reserve to get home ${percent(agent.reserve_required)}`}
                   aria-hidden="true"
                 >
@@ -92,11 +92,11 @@ export function AgentTable({ frame, roster, selected, onSelect }: AgentTableProp
                     style={{ width: `${100 * agent.battery}%` }}
                   />
                   <span
-                    className="absolute -inset-y-0.5 w-px bg-attention"
+                    className="absolute -inset-y-1 w-0.5 bg-attention"
                     style={{ left: `${Math.min(100, 100 * agent.reserve_required)}%` }}
                   />
                 </span>
-                <span className={`figure text-right text-sm ${low ? "text-safety" : ""}`}>
+                <span className={`figure text-right text-base font-medium ${low ? "text-safety" : ""}`}>
                   {percent(agent.battery)}
                 </span>
               </button>

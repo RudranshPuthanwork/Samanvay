@@ -28,7 +28,7 @@ export function EscalationDialog({ escalation, t, onChoose, onPreview }: Escalat
   const list = useRef<HTMLDivElement | null>(null);
   const option = options[selected];
 
-  useEffect(() => list.current?.focus(), [escalation.escalation_id]);
+  useEffect(() => list.current?.focus({ preventScroll: true }), [escalation.escalation_id]);
   useEffect(() => {
     onPreview(option ? { routes: Object.values(option.routes), losses: option.losses } : null);
     return () => onPreview(null);
@@ -44,22 +44,18 @@ export function EscalationDialog({ escalation, t, onChoose, onPreview }: Escalat
       role="dialog"
       aria-modal="false"
       aria-labelledby="question-title"
-      className="dialog absolute bottom-0 right-0 top-0 z-30 flex w-[34%] min-w-[440px] flex-col overflow-y-auto border-l border-rule-strong bg-surface p-5"
+      className="dialog absolute bottom-0 right-0 top-0 z-30 flex w-[32%] min-w-[420px] max-w-[600px] flex-col overflow-y-auto border-l-4 border-attention bg-surface px-6 pt-5"
     >
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 id="question-title" className="text-xl font-semibold text-attention">
-            {escalation.mission_at_risk ? "A rescue is at risk. Which plan?" : "More aid or less risk?"}
-          </h2>
-          <p className="mt-1 text-sm text-ink-2">{unbroken(escalation.trigger_reason)}</p>
-        </div>
-        <p className="shrink-0 text-right text-xs text-ink-3">
-          Default in
-          <span className="figure block text-2xl text-ink">{clock(escalation.deadline_t - t)}</span>
-          at normal speed
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 id="question-title" className="text-xl font-semibold text-attention min-[1500px]:text-2xl">
+          {escalation.mission_at_risk ? "A rescue is at risk. Which plan?" : "More aid or less risk?"}
+        </h2>
+        <p className="shrink-0 text-right text-xs text-ink-2" title="Counted at normal speed">
+          Default in <span className="figure text-xl font-semibold text-ink">{clock(escalation.deadline_t - t)}</span>
         </p>
       </div>
-      <div className="my-3 max-w-[520px]">
+      <p className="mt-2 text-sm text-ink-2">{unbroken(escalation.trigger_reason)}</p>
+      <div className="my-2 max-w-[520px]">
         <ParetoChart options={options} selected={selected} onSelect={setSelected} />
       </div>
       <div
@@ -85,26 +81,26 @@ export function EscalationDialog({ escalation, t, onChoose, onPreview }: Escalat
             role="option"
             aria-selected={i === selected}
             onClick={() => setSelected(i)}
-            className={`cursor-pointer border-b border-rule p-3 last:border-b-0 ${
-              i === selected ? "bg-surface-raised" : "hover:bg-surface-raised"
+            className={`cursor-pointer border-b border-l-4 border-b-rule px-4 py-3 last:border-b-0 ${
+              i === selected ? "border-l-attention bg-surface-raised" : "border-l-transparent hover:bg-surface-raised"
             }`}
           >
             <div className="flex items-baseline justify-between gap-3">
-              <span className="text-sm font-medium">
+              <span className="text-base font-semibold">
                 <span className="figure text-ink-3">{i + 1}</span> {o.title}
                 {o.is_default && <span className="font-normal text-ink-3"> (default)</span>}
               </span>
               <span className="whitespace-nowrap text-xs text-ink-3">
-                aid <span className="figure text-sm text-ink">{o.esa_mean.toFixed(2)}</span>, loss{" "}
-                <span className="figure text-sm text-ink">{percent(o.p_agent_loss)}</span>, rescue failure{" "}
-                <span className="figure text-sm text-ink">{percent(o.p_p1_fail)}</span>
+                aid <span className="figure text-base font-medium text-ink">{o.esa_mean.toFixed(2)}</span>, loss{" "}
+                <span className="figure text-base font-medium text-ink">{percent(o.p_agent_loss)}</span>, rescue failure{" "}
+                <span className="figure text-base font-medium text-ink">{percent(o.p_p1_fail)}</span>
               </span>
             </div>
-            <p className="mt-1 text-xs text-ink-2">{o.tradeoff_summary}</p>
+            <p className="mt-1 text-sm text-ink-2">{o.tradeoff_summary}</p>
           </div>
         ))}
       </div>
-      <div className="mt-4 flex items-center justify-between gap-3">
+      <div className="sticky bottom-0 mt-auto flex items-center justify-between gap-3 bg-surface pb-4 pt-3">
         <span className="text-xs text-ink-3">
           Arrow keys move, Enter chooses. The map shows the routes of the marked plan
           {option && option.losses.length > 0 && (

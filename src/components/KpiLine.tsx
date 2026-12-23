@@ -39,22 +39,27 @@ export function KpiLine({ kpis }: { kpis: KPIData }) {
     },
   ];
   return (
-    <dl className="flex h-9 shrink-0 items-baseline divide-x divide-rule border-b border-rule bg-surface">
-      {figures.map(({ label, value, note, alarm, title }) => (
-        <div key={label} title={title} className="flex items-baseline gap-2 whitespace-nowrap px-3 leading-9">
-          <dt className="text-xs text-ink-3">{label}</dt>
-          <dd
-            className={
-              value === NONE || value === "none"
-                ? "text-sm leading-9 text-ink-2"
-                : `figure text-xl leading-9 ${alarm ? "text-safety" : ""}`
-            }
-          >
-            {value}
-          </dd>
-          {note && <dd className="figure text-xs text-ink-2">{note}</dd>}
-        </div>
-      ))}
+    <dl className="grid h-[72px] shrink-0 grid-cols-6 divide-x divide-rule border-b border-rule bg-surface">
+      {figures.map(({ label, value, note, alarm, title }) => {
+        const wordy = value === NONE || value === "none";
+        return (
+          <div key={label} title={title} className="flex min-w-0 flex-col justify-center overflow-hidden px-4">
+            <dt className="whitespace-nowrap text-xs text-ink-2">{label}</dt>
+            <dd className="flex items-baseline gap-2 whitespace-nowrap">
+              <span
+                className={
+                  wordy
+                    ? "text-xl leading-[36px] text-ink-3"
+                    : `figure text-2xl font-semibold leading-[36px] ${alarm ? "text-safety" : ""}`
+                }
+              >
+                {value}
+              </span>
+              {note && <span className="figure text-xs text-ink-2">{note}</span>}
+            </dd>
+          </div>
+        );
+      })}
     </dl>
   );
 }

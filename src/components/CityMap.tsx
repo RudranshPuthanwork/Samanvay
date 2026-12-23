@@ -1,0 +1,28 @@
+import { Suspense, useState } from "react";
+import type { MapProps } from "../types";
+import { MumbaiMap, hasWebGl } from "../map/city";
+import { CityStill } from "./Headline";
+import { PlateMap } from "./PlateMap";
+
+interface CityMapProps extends MapProps {
+  tour?: boolean;
+  flat?: boolean;
+}
+
+/** The mission area in 3D from one viewpoint, or as the flat map where there is no graphics card. */
+export function CityMap({ tour = false, flat = false, ...map }: CityMapProps) {
+  const [solid, setSolid] = useState(hasWebGl);
+  if (flat || !solid) return <PlateMap {...map} />;
+  return (
+    <Suspense fallback={<CityStill />}>
+      <MumbaiMap
+        key={map.scenario.zone}
+        {...map}
+        camera="oblique"
+        follow={false}
+        tour={tour}
+        onFailure={() => setSolid(false)}
+      />
+    </Suspense>
+  );
+}

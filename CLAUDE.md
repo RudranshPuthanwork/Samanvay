@@ -49,12 +49,13 @@ End: run the checks that apply to what changed (`pytest -q`, `npm run check:desi
 
 ## Design rules (full list in DESIGN.md; the hook in .claude/hooks enforces the scriptable ones)
 
-- No rounded corners, no shadows, no gradients, no blur or glass.
-- No purple, violet, indigo, magenta, and no neon colours. One accent, `attention`, meaning a human is needed.
+- The look: Mumbai at night in deep blue, only the mission lit. The 3D map is the hero, the interface round it is solid and square.
+- No rounded corners, no shadows, no gradients in the interface, no blur or glass.
+- No purple, violet, indigo, magenta, and no neon colours except the two signals, marigold and coral. Marigold (`attention`) means a human is needed, or marks the one main button.
 - No icon libraries (Lucide, Heroicons, Phosphor, Font Awesome, Radix icons), no emoji, no decorative SVG. Graphics are map symbols drawn in code and data charts.
-- No sidebars, no burger menus, no useless pages, no three-card layouts, no stat-tile rows.
+- No sidebars, no burger menus, no useless pages, no three-card layouts. One headline on the first screen, no marketing copy.
 - Every visible word is a spec term, a unit, a number, an identifier, or template output. No marketing words.
-- Sentence case. No uppercase labels, no wide letter-spacing. Plex Mono only for numbers and identifiers. Plex Serif only for body text in the case study.
+- Sentence case. No uppercase labels, no wide letter-spacing. Plex Mono only for hashes and code, tabular Plex Sans for numbers. Plex Serif only for body text in the case study.
 - Motion only where it encodes state. Respect reduced motion.
 
 ## Honesty rules

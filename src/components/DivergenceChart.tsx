@@ -2,8 +2,8 @@ import type { RacePoint } from "../lib/useConsole";
 import { clock } from "../lib/format";
 
 const W = 1200;
-const H = 120;
-const PAD = { left: 40, right: 190, top: 10, bottom: 20 };
+const H = 118;
+const PAD = { left: 44, right: 250, top: 10, bottom: 20 };
 
 interface DivergenceChartProps {
   race: RacePoint[];
@@ -28,7 +28,7 @@ export function DivergenceChart({ race, duration, names, marked, onPick }: Diver
   };
   // Two labels at the same height would cover each other.
   const [oursY, theirsY] = [y(last?.ours.aid ?? 0), y(last?.theirs.aid ?? 0)];
-  const apart = Math.max(0, 14 - Math.abs(oursY - theirsY)) / 2;
+  const apart = Math.max(0, 16 - Math.abs(oursY - theirsY)) / 2;
   const down = oursY > theirsY ? 1 : -1;
   return (
     <svg
@@ -54,11 +54,11 @@ export function DivergenceChart({ race, duration, names, marked, onPick }: Diver
           </text>
         ))}
       </g>
-      <path d={steps("theirs")} fill="none" stroke="var(--color-policy)" strokeWidth={2} strokeDasharray="6 3" />
-      <path d={steps("ours")} fill="none" stroke="var(--color-ink)" strokeWidth={2} />
+      <path d={steps("theirs")} fill="none" stroke="var(--color-policy)" strokeWidth={2.5} strokeDasharray="6 3" />
+      <path d={steps("ours")} fill="none" stroke="var(--color-attention)" strokeWidth={2.5} />
       {last && (
         <g fontSize={12}>
-          <text x={x(last.t) + 8} y={oursY + 4 + down * apart} fill="var(--color-ink)">
+          <text x={x(last.t) + 8} y={oursY + 4 + down * apart} fill="var(--color-attention)" fontWeight={600}>
             {names.ours} {last.ours.aid.toFixed(2)}
           </text>
           <text x={x(last.t) + 8} y={theirsY + 4 - down * apart} fill="var(--color-policy)">
@@ -67,7 +67,14 @@ export function DivergenceChart({ race, duration, names, marked, onPick }: Diver
         </g>
       )}
       {marked !== null && (
-        <line x1={x(marked)} x2={x(marked)} y1={PAD.top} y2={H - PAD.bottom} stroke="var(--color-attention)" />
+        <line
+          x1={x(marked)}
+          x2={x(marked)}
+          y1={PAD.top}
+          y2={H - PAD.bottom}
+          stroke="var(--color-ink)"
+          strokeWidth={2}
+        />
       )}
     </svg>
   );

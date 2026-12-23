@@ -169,10 +169,10 @@ export function LabPanel({ plan, onPlan, tool, onTool, marked, agents, onLoad }:
   return (
     <>
       <div>
-        <h2 className="text-base font-medium">Scenario lab</h2>
+        <h2 className="text-xl font-semibold">Scenario lab</h2>
         <p className="mt-1 text-sm text-ink-2">
           Pick what a click on the map puts down. Survivors, rubble and water placed here are the truth of the
-          simulation. The planner is not told about them.
+          simulation. The planner is not told about them. Empty wind fields keep the standard wind.
         </p>
         <div role="group" aria-label="What a click puts down" className="mt-2 flex flex-wrap gap-1">
           {TOOLS.map(({ id, name }) => (
@@ -187,7 +187,7 @@ export function LabPanel({ plan, onPlan, tool, onTool, marked, agents, onLoad }:
             </button>
           ))}
         </div>
-        <p className="mt-2 flex items-center gap-2 text-sm">
+        <p className="mt-4 flex flex-wrap items-center gap-2 text-sm">
           <label htmlFor="wind-deg" className="text-ink-2">
             Wind from
           </label>
@@ -214,15 +214,15 @@ export function LabPanel({ plan, onPlan, tool, onTool, marked, agents, onLoad }:
             onChange={(e) => change({ wind_mps: e.target.value === "" ? undefined : Number(e.target.value) })}
             className="field figure w-20 px-2 py-1"
           />
-          <span className="text-ink-3">m/s. Empty keeps the standard wind.</span>
+          <span className="text-ink-3">m/s</span>
         </p>
       </div>
 
       <div className="border-t border-rule pt-4">
-        <h3 className="text-base font-medium">
+        <h3 className="text-base font-semibold">
           Fleet <span className="figure text-ink-3">{fleet.length}</span>
         </h3>
-        <ul className="mt-2 max-w-[360px] text-sm">
+        <ul className="mt-2 text-sm">
           {types.map(({ id, name }) => {
             const count = fleet.filter((t) => t === id).length;
             return (
@@ -230,7 +230,7 @@ export function LabPanel({ plan, onPlan, tool, onTool, marked, agents, onLoad }:
                 <span className="flex-1 text-ink-2">{name}</span>
                 <button
                   type="button"
-                  className="button w-6"
+                  className="button w-9 px-0"
                   aria-label={`One ${name} fewer`}
                   disabled={count === 0 || fleet.length === 1}
                   onClick={() => {
@@ -240,10 +240,10 @@ export function LabPanel({ plan, onPlan, tool, onTool, marked, agents, onLoad }:
                 >
                   −
                 </button>
-                <span className="figure w-5 text-center">{count}</span>
+                <span className="figure w-6 text-center text-base">{count}</span>
                 <button
                   type="button"
-                  className="button w-6"
+                  className="button w-9 px-0"
                   aria-label={`One ${name} more`}
                   disabled={fleet.length >= MAX_FLEET}
                   onClick={() => change({ fleet: [...fleet, id] })}
@@ -266,7 +266,7 @@ export function LabPanel({ plan, onPlan, tool, onTool, marked, agents, onLoad }:
             spellCheck={false}
             value={typeText}
             onChange={(e) => setTypeText(e.target.value)}
-            className="field figure mt-2 w-full resize-y p-2 text-xs"
+            className="field code mt-2 w-full resize-y p-3 text-xs"
           />
           <button type="button" className="button mt-1" onClick={addType}>
             Add this type and one agent
@@ -275,7 +275,7 @@ export function LabPanel({ plan, onPlan, tool, onTool, marked, agents, onLoad }:
       </div>
 
       <div className="border-t border-rule pt-4">
-        <h3 className="text-base font-medium">Planned events</h3>
+        <h3 className="text-base font-semibold">Planned events</h3>
         <ul className="mt-1 text-sm text-ink-2">
           {inputs.map((input, i) =>
             input.input === "inject" ? (
@@ -352,7 +352,7 @@ export function LabPanel({ plan, onPlan, tool, onTool, marked, agents, onLoad }:
             {problem}
           </p>
         )}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="button is-primary" onClick={onLoad}>
             Load this scenario
           </button>
