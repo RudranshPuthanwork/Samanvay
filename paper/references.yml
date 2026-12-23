@@ -1,0 +1,103 @@
+# Each entry was checked against the publisher, the proceedings or a library record on 2026-12-23.
+koenig2006:
+  type: article
+  title: The Power of Sequential Single-Item Auctions for Agent Coordination
+  author: ["Koenig, S.", "Tovey, C.", "Lagoudakis, M.", "Markakis, V.", "Kempe, D.", "Keskinocak, P.", "Kleywegt, A.", "Meyerson, A.", "Jain, S."]
+  date: 2006
+  page-range: 1625-1629
+  parent: { type: proceedings, title: Proceedings of the AAAI Conference on Artificial Intelligence }
+choi2009:
+  type: article
+  title: Consensus-Based Decentralized Auctions for Robust Task Allocation
+  author: ["Choi, H.-L.", "Brunet, L.", "How, J. P."]
+  date: 2009
+  page-range: 912-926
+  parent: { type: periodical, title: IEEE Transactions on Robotics, volume: 25, issue: 4 }
+potvin1993:
+  type: article
+  title: A parallel route building algorithm for the vehicle routing and scheduling problem with time windows
+  author: ["Potvin, J.-Y.", "Rousseau, J.-M."]
+  date: 1993
+  page-range: 331-340
+  parent: { type: periodical, title: European Journal of Operational Research, volume: 66, issue: 3 }
+parasuraman2000:
+  type: article
+  title: A model for types and levels of human interaction with automation
+  author: ["Parasuraman, R.", "Sheridan, T. B.", "Wickens, C. D."]
+  date: 2000
+  page-range: 286-297
+  parent: { type: periodical, title: "IEEE Transactions on Systems, Man, and Cybernetics, Part A", volume: 30, issue: 3 }
+scerri2002:
+  type: article
+  title: Towards Adjustable Autonomy for the Real World
+  author: ["Scerri, P.", "Pynadath, D. V.", "Tambe, M."]
+  date: 2002
+  page-range: 171-228
+  parent: { type: periodical, title: Journal of Artificial Intelligence Research, volume: 17 }
+mozannar2020:
+  type: article
+  title: Consistent Estimators for Learning to Defer to an Expert
+  author: ["Mozannar, H.", "Sontag, D."]
+  date: 2020
+  page-range: 7076-7087
+  parent: { type: proceedings, title: Proceedings of the 37th International Conference on Machine Learning, volume: 119 }
+stone1975:
+  type: book
+  title: Theory of Optimal Search
+  author: "Stone, L. D."
+  date: 1975
+  publisher: Academic Press
+  volume: 118
+  parent: { type: book, title: Mathematics in Science and Engineering }
+glasserman1992:
+  type: article
+  title: Some Guidelines and Guarantees for Common Random Numbers
+  author: ["Glasserman, P.", "Yao, D. D."]
+  date: 1992
+  page-range: 884-908
+  parent: { type: periodical, title: Management Science, volume: 38, issue: 6 }
+gray1989:
+  type: article
+  title: "Leases: An Efficient Fault-Tolerant Mechanism for Distributed File Cache Consistency"
+  author: ["Gray, C. G.", "Cheriton, D. R."]
+  date: 1989
+  page-range: 202-210
+  parent: { type: proceedings, title: Proceedings of the 12th ACM Symposium on Operating Systems Principles }
+schneier1999:
+  type: article
+  title: Secure Audit Logs to Support Computer Forensics
+  author: ["Schneier, B.", "Kelsey, J."]
+  date: 1999
+  page-range: 159-176
+  parent: { type: periodical, title: ACM Transactions on Information and System Security }
+murphy2014:
+  type: book
+  title: Disaster Robotics
+  author: "Murphy, R. R."
+  date: 2014
+  publisher: MIT Press
+insarag:
+  type: report
+  title: "INSARAG Guidelines, Volume III, Annex B20: Assessment, Search and Rescue Level"
+  author: "United Nations Office for the Coordination of Humanitarian Affairs"
+  url: https://insarag.org/wp-content/uploads/2020/04/INSARAG_Guidelines_Vol_III_-_Annex_B20_-_Assessment_Search_and_Rescue_Level.pdf
+efron1993:
+  type: book
+  title: An Introduction to the Bootstrap
+  author: ["Efron, B.", "Tibshirani, R. J."]
+  date: 1993
+  publisher: Chapman & Hall
+holm1979:
+  type: article
+  title: A Simple Sequentially Rejective Multiple Test Procedure
+  author: "Holm, S."
+  date: 1979
+  page-range: 65-70
+  parent: { type: periodical, title: Scandinavian Journal of Statistics, volume: 6, issue: 2 }
+bernstein2012:
+  type: article
+  title: High-speed high-security signatures
+  author: ["Bernstein, D. J.", "Duif, N.", "Lange, T.", "Schwabe, P.", "Yang, B.-Y."]
+  date: 2012
+  page-range: 77-89
+  parent: { type: periodical, title: Journal of Cryptographic Engineering, volume: 2 }
