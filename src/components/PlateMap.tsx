@@ -140,9 +140,12 @@ export function PlateMap(props: MapProps) {
     ctx.font = '12px "IBM Plex Mono", monospace';
     ctx.textBaseline = "middle";
     const r = Math.max(6, Math.min(9, unit * 0.7));
-    const label = (text: string, x: number, y: number, colour: string) => {
+    const label = (text: string, right: number, y: number, colour: string) => {
+      const { width } = ctx.measureText(text);
+      // At the right edge the text goes to the left of its mark.
+      const x = right + width + 2 > size.width ? right - width - 2 * (r + 5) : right;
       ctx.fillStyle = "rgba(16, 18, 21, 0.75)";
-      ctx.fillRect(x - 2, y - 7, ctx.measureText(text).width + 4, 14);
+      ctx.fillRect(x - 2, y - 7, width + 4, 14);
       ctx.fillStyle = colour;
       ctx.fillText(text, x, y + 0.5);
     };

@@ -1,6 +1,6 @@
 # SAMANVAY
 
-Offline-capable mission orchestration for a heterogeneous robot and drone swarm (simulation). Flagship portfolio project. The specification is `SAMANVAY_EL05_Architecture_v2_0.md`. The build plan and milestones are in `docs/PLAN.md`; the visual and map interaction details are in `docs/phase2.md` and `docs/phase3.md`; the session breakdown is in `docs/SESSIONS.md`. Visual rules are in `DESIGN.md`.
+Offline-capable mission orchestration for a heterogeneous robot and drone swarm (simulation). Flagship portfolio project. The specification is `SAMANVAY_EL05_Architecture_v2_0.md`. The build plan and milestones are in `docs/PLAN.md`; the visual and map interaction details are in `docs/phase2.md` and `docs/phase3.md`; what is left for the owner is in `docs/SESSIONS.md`. Milestones 0 to 7 are built. Visual rules are in `DESIGN.md`.
 
 ## How to work here
 
@@ -27,19 +27,24 @@ End: run the checks that apply to what changed (`pytest -q`, `npm run check:desi
 - One mission without the console: `python -m samanvay run --zone bandra --seed 7`
 - Tests: `pytest -q -n 4` ; type check: `mypy` ; lint: `ruff check . && ruff format --check .` ; import rules: `lint-imports`
 - Web: `npm run build` (runs the design gate first), `npm run check:design`, `npm run typecheck`, `npm run lint`, `npm test`. `node scripts/slop-check.mjs <file> ...` checks only the named files
-- Evaluation: `python -m samanvay evaluate` says there is no valid evaluation yet. Milestone 5 builds it.
+- Evaluation: `python -m samanvay evaluate main|stress|random|crawler` (only at the tag `eval-freeze`, hours), then `evaluate summary --registry results/registry.jsonl --out public`. `evaluate recheck` compares a sample with the current code. Never edit `docs/preregistration.md` or move the tag
+- Generated from the results, never typed: `python scripts/readme_results.py`, `python paper/build.py`
+- Website: `npm run build:site`, `npm run site` (port 4173), `npm run test:e2e`, `node scripts/check-runtime.mjs python`
+- After a message format or planner change: `python -m samanvay article`, `python scripts/record_missions.py`
+- Timing: `python bench/run.py` on an idle machine
 - Log integrity: `python -m samanvay verify-log <run.jsonl>` and `python -m samanvay replay <run.jsonl>`
 - Machine check: `python -m samanvay doctor`
 - Zone grids: `python scripts/build_zone_grids.py` (needs `pmtiles` and `mapbox-vector-tile`, not in the lock)
 
 ## Architecture rules that must not break
 
+- The planner is frozen: a change to `core`, `sim`, `run` or `w1` to `w6` that changes a decision makes the published results stale. Ask the owner first.
 - `samanvay.core.truth` (TruthWorld) is imported only by `samanvay.sim` and `samanvay.eval`. Planning modules see `BeliefState` only. Enforced by import-linter and a pytest.
 - W1 to W6 import `samanvay.core` and never each other. `samanvay.run` wires them.
 - The safety shield (W5) shares no code with W2 or W4.
 - Explanations come from templates filled from DecisionRecords. No LLM anywhere in the system, and no LLM provider client in any dependency list. Any learned model is written from scratch in NumPy.
 - Decision kinds and message types match the frozen schemas. Changing a schema means a version bump and updated tests.
-- The UI never computes a decision. Every number it shows comes from a server or worker message, or from `registry.jsonl`.
+- The UI never computes a decision. Every number it shows comes from a server or worker message, or from `public/evidence.json`, which `evaluate summary` makes from the registry.
 - Hosted version (Vercel) is static: Pyodide in a Web Worker plus Replay mode. No Python server on Vercel.
 
 ## Design rules (full list in DESIGN.md; the hook in .claude/hooks enforces the scriptable ones)
@@ -49,7 +54,7 @@ End: run the checks that apply to what changed (`pytest -q`, `npm run check:desi
 - No icon libraries (Lucide, Heroicons, Phosphor, Font Awesome, Radix icons), no emoji, no decorative SVG. Graphics are map symbols drawn in code and data charts.
 - No sidebars, no burger menus, no useless pages, no three-card layouts, no stat-tile rows.
 - Every visible word is a spec term, a unit, a number, an identifier, or template output. No marketing words.
-- Sentence case. No uppercase labels, no wide letter-spacing. Plex Mono only for numbers and identifiers.
+- Sentence case. No uppercase labels, no wide letter-spacing. Plex Mono only for numbers and identifiers. Plex Serif only for body text in the case study.
 - Motion only where it encodes state. Respect reduced motion.
 
 ## Honesty rules

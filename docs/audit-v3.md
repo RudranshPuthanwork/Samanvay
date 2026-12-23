@@ -317,3 +317,14 @@ The rows above are kept as they were found. This table follows the numbering of 
 | 14 | Controls that do nothing | seed, zone and policy work; judge mode, family and cell size removed | `tests/test_server.py`, screenshots |
 | 15 | No Pareto plot, no event rows, unreadable agents | fixed | `docs/screens/M0` |
 | 16 | Contrast, motion, type sizes | fixed in the tokens and components; a screen reader pass is still to do | session 2B |
+
+## 13. Final state after M7 (23 December 2026)
+
+| # | Finding | Now | Evidence |
+|---|---|---|---|
+| 2 | Evidence is an artefact | replaced by a real evaluation | `docs/preregistration.md`, `public/evidence.json`, `scripts/readme_results.py` |
+| 13 | Fabricated visuals | the map shows the routes of the marked plan and where a future loses an agent, both from the forecast | `tests/test_foresight.py` |
+| 14 | Judge mode, families and rivals that did nothing | walkthrough, four families, compare mode with real rivals | `e2e/console.spec.ts`, `docs/screens/final` |
+| 16 | Accessibility | automatic WCAG 2.1 AA checks pass on every surface in both themes tested. Nobody has used a screen reader | `e2e/` |
+
+Not brought back: building inspection and the city damage ranking. Their numbers were invented and there is no source for real ones. The map also has no marker where an aftershock hits; the log names the cell.

@@ -1,35 +1,28 @@
-# Handoff from the M0 build
+# Handoff
 
-## What was done
+23 December 2026. Milestones 0 to 7 are built on `feat/m0-honest-mission`. What is left needs the owner and is in `docs/SESSIONS.md`.
 
-- Sessions 0.2a, 0.2b and 0.3: the mission loop, Foresight, signing, replay and the console were rebuilt. Finding by finding: section 12 of `docs/audit-v3.md`.
-- Most of M1: strict typing, lint, import rules, 210 Python and 16 console tests, CI workflow, container files.
-- Session 2.1 at 10 m cells: missions run on five real zones, and the 3D map draws the real buildings.
-- README, deployment guide, CLAUDE.md, DESIGN.md and SESSIONS.md now describe what exists.
+## Rules for the next change
 
-## What is next
+- The evaluation was run on the code at the tag `eval-freeze`. A change to `samanvay/core`, `sim`, `run` or `w1` to `w6` that changes a decision makes the published results describe older code. `python -m samanvay evaluate recheck` runs a sample of missions again on the current code and says whether they still match.
+- Numbers in the README, the results view, the case study and the report come from `public/evidence.json`. Rebuild them, do not type them:
 
-Session 0 in `docs/SESSIONS.md`: check all of this on the Windows laptop. Then session 1.
+```powershell
+python -m samanvay evaluate summary --registry results/registry.jsonl --out public
+python scripts/readme_results.py
+python paper/build.py
+```
+
+- After a change to the message format or to the planner, record the missions of the website again: `python scripts/record_missions.py`, and the figures of the case study: `python -m samanvay article`.
 
 ## Decisions made
 
-- `docs/adr/0009-schema-2-2.md` and `docs/adr/0010-model-choices.md`. ADR 0010 lists every departure from the specification.
-- Removed from the console because they were invented: drawn-by-loop futures, building details, city damage ranking, judge mode, baseline selector, evidence numbers. `registry.jsonl` was removed for the same reason.
-- Removed as dead: copied map libraries in `public/`, old icon assets, unused packages, one-off scripts. All of it is in git history.
-- The OpenStreetMap fetcher used to invent a street grid when the download failed. It now stops with an error.
-- `.claude/settings.json` now denies `git push`. It asked before.
-- `public/mumbai.pmtiles` stays tracked until M4.
+`docs/adr/` has one note for each. Read 0010 first: it lists every departure from the specification.
 
 ## Found, not fixed
 
-- `bin/pmtiles.exe` (57 MB) is still tracked and only needed to rebuild the city map.
+- The rule has a silent band: a plan with clearly more aid, whose extra risk is not proven, is neither adopted nor asked about. The case study and the report say so. Fixing it means a new evaluation.
+- Agents are still lost, mostly in smoke. The numbers are in the results.
 - Dharavi and Colaba have large unmapped areas. Some Colaba seeds have a single survivor.
-- The forecast takes roughly half a second to a second, so 20x may run slower than its label on a slow machine.
-- Escalations can come close together in some seeds (Vile Parle West seed 7 asks four times).
-
-## Needed from you
-
-1. Session 0 in `docs/SESSIONS.md`, including the frame rate on your graphics card.
-2. Read `docs/adr/0010-model-choices.md` and say if you disagree with any row.
-3. Push the branch yourself when you are happy with it.
-4. Docker Desktop, only if you want the container tested.
+- Escalations can come close together in some seeds (Vile Parle West seed 7).
+- If the base fails, planning stops.

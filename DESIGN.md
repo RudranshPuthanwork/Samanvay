@@ -21,10 +21,12 @@ no settings page, no about page.
 
 ## 2. Typography
 
-Two families only, self-hosted via `@fontsource`:
+Two families in the console, self-hosted via `@fontsource`:
 
 - **IBM Plex Sans** (400, 500, 600) — labels and prose
 - **IBM Plex Mono** (400, 500) — every number, identifier, coordinate, timestamp, hash
+
+The case study adds **IBM Plex Serif** for its body text, and nowhere else.
 
 ### Banned families
 
@@ -150,8 +152,7 @@ Single fixed-viewport application with no page scroll. Built for a projector.
 Left: wordmark `SAMANVAY` in Plex Sans 600 (plus `समन्वय` in `ink-3` if the
 Devanagari font renders). Right: scenario id, seed, simulation clock, speed,
 Brief, Operate and Review, play, pause, end mission, theme. All controls are
-text or text buttons with 1 px outlines. No icon buttons. A baseline selector and a
-guided demo come back only when they do something real (M3 and M5).
+text or text buttons with 1 px outlines. No icon buttons.
 
 ### 5.2 KPI line (32 px)
 
@@ -191,6 +192,9 @@ Keyboard: arrow keys move between options, Enter selects.
 The Review stage, open once a mission has ended. It is the only place where the
 true survivor positions are shown.
 
+Results are part of the same stage and open without a mission: targets with met or
+missed, differences with intervals per disaster, then everything where SAMANVAY is behind.
+
 ### 5.8 Agent roster (C2)
 
 A table with five rows (not cards): identifier, type symbol, link state,
@@ -203,6 +207,29 @@ Row height 36 px. Selecting a row highlights its route on the map.
 16 and 24 px between groups, rules instead of padding where possible. Do not
 apply one uniform padding value to every container. Do not centre things that
 are not centred by their nature. Left-align labels, right-align numbers.
+
+### 5.10 Compare
+
+Two flat plates side by side, each with the same ruled line of counters, and one
+chart of aid achieved below. The rival is a dashed line. The text says that one
+mission is an example and not evidence.
+
+### 5.11 Walkthrough and scenario lab
+
+The walkthrough is one strip under the header: step, two sentences, Back, Next,
+Leave. It never covers the console. The lab takes the left half of the Brief stage.
+What is placed there is labelled as the truth of the simulation.
+
+### 5.12 Phones
+
+Under 900 px the console shows a recorded mission, read only, and says so.
+
+### 5.13 Case study
+
+The only page outside the console, at `/case-study/`. It scrolls. Body text in
+Plex Serif at 17 px in a column of about 68 characters, headings and figures in
+Plex Sans, figures wider than the text. Eight figures, each of which runs the
+planner. No opening banner, no feature grid, no buttons that ask for something.
 
 ---
 
@@ -287,6 +314,7 @@ charts (C7). All follow the dataviz discipline:
 | "Event ripples" | Expanding square outline, 600 ms |
 | Mission map "node icons" | Code-drawn symbols only |
 | LLM-based mission parser | Grammar parser only (no LLM) |
+| Ghost futures as 64 paths | The routes of the marked plan, and a red cross where a future loses an agent. Agents keep to their routes, so 64 paths would lie on top of each other |
 
 ---
 
@@ -320,7 +348,7 @@ Motion is functional and short.
 ## 10. SVG allowlist
 
 The only `<svg>` elements permitted in components are data charts rendered by
-Recharts and d3. No decorative SVG, no icons, no illustrations, no logo marks.
+Recharts and d3, or drawn by hand in a file with `chart` in its name. No decorative SVG, no icons, no illustrations, no logo marks.
 
 ---
 
