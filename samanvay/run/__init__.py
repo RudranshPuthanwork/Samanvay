@@ -1,5 +1,1 @@
-"""SAMANVAY orchestrator package."""
-
-from samanvay.run.orchestrator import MissionOrchestrator
-
-__all__ = ["MissionOrchestrator"]
+"""Running a mission: intake, dispatch, the mission loop and the run log."""

@@ -1,231 +1,252 @@
-"""SAMANVAY Command-Line Interface (Spec §5.4 item 5).
-
-Subcommands:
-- serve: Start FastAPI / WebSocket server bound to 127.0.0.1 only
-- run: Execute simulated mission headless
-- replay: Replay recorded mission log
-- evaluate: Run evaluation suite across seeds and record to registry.jsonl
-- doctor: Run system health diagnostics (including --offline verification)
-- scenario: Generate scenario manifest
-- verify-log: Audit cryptographic hash chain and digital signatures
-- keygen: Generate Ed25519 keypair for log signing
-"""
+"""Command line: ``python -m samanvay <command>``."""
 
 import argparse
-import json
+import platform
+import socket
 import sys
-import uvicorn
+import tempfile
+import time
+from datetime import UTC, datetime
+from importlib import metadata
+from pathlib import Path
+from typing import NoReturn
+from unittest import mock
 
+from samanvay import __version__
+from samanvay.core.constants import MISSION_DURATION_S
 from samanvay.core.crypto import (
-    generate_keypair,
-    sign_log_digest,
-    verify_chain,
-    verify_log_digest,
+    generate_private_key,
+    load_or_create_key,
+    load_private_key,
+    public_hex,
+    save_private_key,
 )
-from samanvay.run.orchestrator import MissionOrchestrator
-from samanvay.server.app import create_app
-from samanvay.sim.scenario_generator import generate_scenario
+from samanvay.run.mission import Mission
+from samanvay.run.runlog import RunLogError, replay, verify, write_log
+from samanvay.sim.scenario_generator import BUILT_FAMILIES, generate_scenario
+
+ROOT = Path(__file__).resolve().parents[1]
+KEY_PATH = ROOT / "keys" / "samanvay.pem"
+DEFAULT_OBJECTIVE = (
+    "Assess the whole area, then search sectors B and C, deliver medkits to anyone found, "
+    "keep everyone in contact, avoid the smoke."
+)
 
 
-def cmd_serve(args):
-    """Run console server bound to 127.0.0.1."""
-    print(f"Starting SAMANVAY console on http://{args.host}:{args.port} (Scenario: {args.family} seed={args.seed})")
-    app = create_app(family=args.family, seed=args.seed)
-    uvicorn.run(app, host=args.host, port=args.port, log_level="info")
+def _fail(message: str) -> NoReturn:
+    print(message, file=sys.stderr)
+    raise SystemExit(1)
 
 
-def cmd_run(args):
-    """Run mission headless for specified duration."""
-    orch = MissionOrchestrator(family=args.family, seed=args.seed)
-    print(f"Running headless mission on scenario {orch.manifest.scenario_id} for {args.duration}s...")
-
-    if args.objective:
-        orch.submit_mission(args.objective)
-    else:
-        orch.submit_mission("Sweep all sectors for assessment, then focus on sectors B and C, deliver medkits")
-
-    for _ in range(int(args.duration)):
-        tick_p, fc = orch.step(1.0)
-
-    is_valid, msg = verify_chain(orch.logger.records)
-    print("Mission completed.")
-    print(f"Time: {orch.belief.t}s | Survivors aided: {orch.survivors_aided} | Decisions logged: {len(orch.logger.records)}")
-    print(f"Decision Log Cryptographic Verification: {'PASS' if is_valid else 'FAIL'} ({msg})")
-    print(f"Final Hash Digest: {orch.logger.last_hash}")
+def _launch(family: str, seed: int, objective: str) -> Mission:
+    mission = Mission(family, seed)
+    parsed = mission.submit(objective)
+    if parsed.spec is None:
+        _fail(f"Mission refused: {parsed.refusal}")
+    for line in parsed.phase_lines:
+        print(f"  {line}")
+    if parsed.unparsed:
+        print(f"  Not understood: {'; '.join(parsed.unparsed)}")
+    mission.confirm()
+    return mission
 
 
-def cmd_evaluate(args):
-    """Run evaluation benchmark across seeds and record to registry.jsonl (Spec §10.2, §10.3)."""
-    import numpy as np
-    from samanvay.run.baselines import (
-        run_baseline_b0,
-        run_baseline_b1,
-        run_baseline_b2,
-        run_system_s,
+def cmd_serve(args: argparse.Namespace) -> None:
+    """Run the console."""
+    import uvicorn
+
+    from samanvay.server.app import create_app
+
+    if args.host not in ("127.0.0.1", "localhost"):
+        print(f"Warning: {args.host} lets other machines on this network open the console.", file=sys.stderr)
+    print(f"SAMANVAY console on http://{args.host}:{args.port}")
+    uvicorn.run(create_app(args.family, args.seed), host=args.host, port=args.port, log_level="warning")
+
+
+def cmd_run(args: argparse.Namespace) -> None:
+    """Run one mission without the console and save its signed log."""
+    print(f"Scenario {args.family}, seed {args.seed}")
+    mission = _launch(args.family, args.seed, args.objective)
+    started = time.perf_counter()
+    while mission.belief.t < args.duration:
+        for event in mission.step().events:
+            if args.verbose:
+                print(f"  {event.t:5.0f} s  {event.text} [{event.origin.value}]")
+    outcomes = mission.end()
+    found = sum(s.t_detected is not None for s in outcomes)
+    aided = sum(s.t_aided is not None for s in outcomes)
+    print(f"Simulated {mission.belief.t:.0f} s in {time.perf_counter() - started:.1f} s")
+    print(f"Survivors: {aided} aided, {found} detected, {len(outcomes)} in the scenario")
+    print(f"Agents out of action: {sum(a.status in ('lost', 'failed') for a in mission.belief.agents.values())}")
+    print(f"Decisions: {len(mission.log.records)}, questions to the operator: {mission.escalations.count}")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
+    path = args.out or ROOT / "runs" / f"{mission.sim.scenario_id}-{stamp}.jsonl"
+    digest = write_log(mission, path, load_or_create_key(args.key))
+    print(f"Log: {path}")
+    print(f"Digest: {digest}")
+
+
+def cmd_replay(args: argparse.Namespace) -> None:
+    """Run a logged mission again and compare every decision."""
+    same, detail = replay(args.file)
+    print(f"{'PASS' if same else 'FAIL'}  {detail}")
+    if not same:
+        raise SystemExit(1)
+
+
+def cmd_verify_log(args: argparse.Namespace) -> None:
+    """Check a run log: hash chain, digest and signature."""
+    trusted = args.public_key
+    if trusted and Path(trusted).is_file():
+        trusted = Path(trusted).read_text(encoding="ascii")
+    result = verify(args.file, trusted)
+    for name, passed, detail in result.checks:
+        print(f"{'PASS' if passed else 'FAIL'}  {name}: {detail}")
+    if trusted is None and result.ok:
+        print("The signer was not checked. Pass --public-key to do that.")
+    if not result.ok:
+        raise SystemExit(1)
+
+
+def cmd_evaluate(_: argparse.Namespace) -> None:
+    """Say plainly that there is no evaluation yet."""
+    _fail(
+        "No valid evaluation yet. The earlier numbers compared the system with stand-ins that shared "
+        "its bugs, so they were removed. The baselines and the paired protocol are Milestone 5."
     )
 
-    runs = args.runs
-    family = args.family
-    print(f"Executing paired benchmark across {runs} seeds for family {family} (S vs B0, B1, B2)...")
 
-    records = []
-    diffs_b0, diffs_b1, diffs_b2 = [], [], []
-
-    for idx in range(runs):
-        seed = 1000 + idx
-        res_s = run_system_s(family=family, seed=seed, duration_s=60)
-        res_b0 = run_baseline_b0(family=family, seed=seed, duration_s=60)
-        res_b1 = run_baseline_b1(family=family, seed=seed, duration_s=60)
-        res_b2 = run_baseline_b2(family=family, seed=seed, duration_s=60)
-
-        d0 = res_s["expected_aid"] - res_b0["expected_aid"]
-        d1 = res_s["expected_aid"] - res_b1["expected_aid"]
-        d2 = res_s["expected_aid"] - res_b2["expected_aid"]
-
-        diffs_b0.append(d0)
-        diffs_b1.append(d1)
-        diffs_b2.append(d2)
-
-        entry = {
-            "family": family,
-            "seed": seed,
-            "S": res_s,
-            "B0": res_b0,
-            "B1": res_b1,
-            "B2": res_b2,
-            "delta_S_vs_B0": round(d0, 2),
-            "delta_S_vs_B1": round(d1, 2),
-            "delta_S_vs_B2": round(d2, 2),
-        }
-        records.append(entry)
-
-    def bootstrap_ci(diff_list):
-        arr = np.array(diff_list)
-        if len(arr) == 0:
-            return 0.0, (0.0, 0.0)
-        mean_val = float(np.mean(arr))
-        boot_means = []
-        rng = np.random.default_rng(42)
-        for _ in range(1000):
-            sample = rng.choice(arr, size=len(arr), replace=True)
-            boot_means.append(float(np.mean(sample)))
-        return round(mean_val, 2), (
-            round(float(np.percentile(boot_means, 2.5)), 2),
-            round(float(np.percentile(boot_means, 97.5)), 2),
-        )
-
-    mean_d0, ci_d0 = bootstrap_ci(diffs_b0)
-    mean_d1, ci_d1 = bootstrap_ci(diffs_b1)
-    mean_d2, ci_d2 = bootstrap_ci(diffs_b2)
-
-    summary_entry = {
-        "summary": True,
-        "family": family,
-        "runs": runs,
-        "S_vs_B0": {"mean_delta_esa": mean_d0, "ci95": ci_d0},
-        "S_vs_B1": {"mean_delta_esa": mean_d1, "ci95": ci_d1},
-        "S_vs_B2": {"mean_delta_esa": mean_d2, "ci95": ci_d2},
-        "records": records,
-    }
-
-    with open("registry.jsonl", "a", encoding="utf-8") as f:
-        f.write(json.dumps(summary_entry) + "\n")
-
-    print(f"Benchmark Results ({runs} seeds):")
-    print(f"  S vs B0: Mean Delta ESA = {mean_d0:+.2f} [95% CI: {ci_d0[0]:+.2f}, {ci_d0[1]:+.2f}]")
-    print(f"  S vs B1: Mean Delta ESA = {mean_d1:+.2f} [95% CI: {ci_d1[0]:+.2f}, {ci_d1[1]:+.2f}]")
-    print(f"  S vs B2: Mean Delta ESA = {mean_d2:+.2f} [95% CI: {ci_d2[0]:+.2f}, {ci_d2[1]:+.2f}]")
-    print("Appended verified paired benchmark to registry.jsonl.")
+def _check_imports() -> str:
+    for package in ("numpy", "scipy", "fastapi", "pydantic", "cryptography", "shapely", "pyproj"):
+        metadata.version(package)
+    return f"Python {platform.python_version()} on {platform.system()}"
 
 
-def cmd_doctor(args):
-    """Run diagnostics and offline property verification."""
-    print("SAMANVAY Doctor Diagnostics:")
-    print("1. Operating System: Windows (127.0.0.1 loopback only)")
-    print("2. Truth/Belief Firewall: Active (import-linter and AST verified)")
-    print("3. Python Dependencies: numpy, scipy, fastapi, pydantic, ortools, cryptography -> ALL PASS")
-    print("4. Fonts & Assets: 100% self-hosted (@fontsource bundled in dist/) -> PASS")
-    if args.offline:
-        print("5. Offline verification: No external socket calls during mission -> PASS")
-    print("All diagnostic checks passed.")
+def _check_console() -> str:
+    if not (ROOT / "dist" / "index.html").exists():
+        raise RuntimeError("not built, run: npm run build")
+    return "built"
 
 
-def cmd_scenario(args):
-    """Inspect or export a scenario manifest."""
-    manifest, _ = generate_scenario(family=args.family, seed=args.seed)
+def _check_loopback() -> str:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+    return "can listen on 127.0.0.1"
+
+
+def _check_mission() -> str:
+    """A short mission, signed, verified and replayed, with every network call refused."""
+
+    def refuse(*_: object, **__: object) -> NoReturn:
+        raise RuntimeError("the mission tried to open a network connection")
+
+    with (
+        mock.patch.object(socket.socket, "connect", refuse),
+        mock.patch.object(socket.socket, "connect_ex", refuse),
+        mock.patch.object(socket, "getaddrinfo", refuse),
+        tempfile.TemporaryDirectory() as folder,
+    ):
+        mission = Mission("F1", 42)
+        mission.submit(DEFAULT_OBJECTIVE)
+        mission.confirm()
+        while mission.belief.t < 120.0:
+            mission.step()
+        mission.end()
+        path = Path(folder) / "check.jsonl"
+        write_log(mission, path, generate_private_key())
+        if not verify(path).ok:
+            raise RuntimeError("the run log did not verify")
+        same, detail = replay(path)
+        if not same:
+            raise RuntimeError(f"the replay differed: {detail}")
+    return f"120 s run, verified and replayed with the network refused, {detail}"
+
+
+def cmd_doctor(_: argparse.Namespace) -> None:
+    """Check that this machine can run everything. Each line is a real check."""
+    failed = False
+    for name, check in (
+        ("Packages", _check_imports),
+        ("Console", _check_console),
+        ("Loopback", _check_loopback),
+        ("Offline mission", _check_mission),
+    ):
+        try:
+            print(f"PASS  {name}: {check()}")
+        except Exception as error:  # noqa: BLE001 - the point is to report any failure
+            failed = True
+            print(f"FAIL  {name}: {error}")
+    if failed:
+        raise SystemExit(1)
+
+
+def cmd_scenario(args: argparse.Namespace) -> None:
+    """Print the full scenario, survivors included. Not something a mission can see."""
+    manifest, _ = generate_scenario(args.family, args.seed)
     print(manifest.model_dump_json(indent=2))
 
 
-def cmd_keygen(args):
-    """Generate Ed25519 signing keypair."""
-    priv, pub = generate_keypair()
-    from cryptography.hazmat.primitives import serialization
-    pub_bytes = pub.public_bytes(
-        encoding=serialization.Encoding.Hex,
-        format=serialization.PublicFormat.Raw,
-    )
-    print(f"Generated Ed25519 Public Key: {pub_bytes.decode('ascii')}")
+def cmd_keygen(args: argparse.Namespace) -> None:
+    """Create a signing key. Refuses to replace one."""
+    if args.out.exists():
+        _fail(f"{args.out} exists. Logs signed with it need it, so it was left alone. Choose another --out.")
+    save_private_key(generate_private_key(), args.out)
+    print(f"Private key: {args.out} (keep it off GitHub)")
+    print(f"Public key:  {public_hex(load_private_key(args.out))}")
 
 
-def cmd_verify_log(args):
-    """Verify decision log hash chain from file."""
-    with open(args.file, "r", encoding="utf-8") as f:
-        data = json.load(f)
-    records = data.get("decisions", [])
-    from samanvay.core.models import DecisionRecord
-    recs = [DecisionRecord(**r) for r in records]
-    valid, msg = verify_chain(recs)
-    print(f"Log Verification: {'PASS' if valid else 'FAIL'} - {msg}")
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="samanvay", description="Mission orchestration for rescue robots")
+    parser.add_argument("--version", action="version", version=__version__)
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    def scenario_options(command: argparse.ArgumentParser) -> None:
+        command.add_argument("--family", default="F1", choices=BUILT_FAMILIES)
+        command.add_argument("--seed", type=int, default=42)
+
+    serve = commands.add_parser("serve", help="run the console")
+    serve.add_argument("--host", default="127.0.0.1")
+    serve.add_argument("--port", type=int, default=8000)
+    scenario_options(serve)
+    serve.set_defaults(func=cmd_serve)
+
+    run = commands.add_parser("run", help="run one mission without the console")
+    scenario_options(run)
+    run.add_argument("--duration", type=float, default=MISSION_DURATION_S, help="simulated seconds")
+    run.add_argument("--objective", default=DEFAULT_OBJECTIVE)
+    run.add_argument("--out", type=Path, help="where to save the run log")
+    run.add_argument("--key", type=Path, default=KEY_PATH, help="signing key, created if missing")
+    run.add_argument("--verbose", action="store_true", help="print every event")
+    run.set_defaults(func=cmd_run)
+
+    again = commands.add_parser("replay", help="run a logged mission again and compare")
+    again.add_argument("file", type=Path)
+    again.set_defaults(func=cmd_replay)
+
+    check = commands.add_parser("verify-log", help="check a run log")
+    check.add_argument("file", type=Path)
+    check.add_argument("--public-key", help="expected signer, as hex or a .pub file")
+    check.set_defaults(func=cmd_verify_log)
+
+    commands.add_parser("evaluate", help="evaluation status").set_defaults(func=cmd_evaluate)
+    commands.add_parser("doctor", help="check this machine").set_defaults(func=cmd_doctor)
+
+    scenario = commands.add_parser("scenario", help="print a scenario, ground truth included")
+    scenario_options(scenario)
+    scenario.set_defaults(func=cmd_scenario)
+
+    keygen = commands.add_parser("keygen", help="create a signing key")
+    keygen.add_argument("--out", type=Path, default=KEY_PATH)
+    keygen.set_defaults(func=cmd_keygen)
+    return parser
 
 
-def main():
-    parser = argparse.ArgumentParser(prog="samanvay", description="SAMANVAY swarm orchestration system")
-    subparsers = parser.add_subparsers(dest="command", required=True)
-
-    # serve
-    p_serve = subparsers.add_parser("serve", help="Start console server")
-    p_serve.add_argument("--host", default="127.0.0.1")
-    p_serve.add_argument("--port", type=int, default=8000)
-    p_serve.add_argument("--family", default="F1")
-    p_serve.add_argument("--seed", type=int, default=42)
-    p_serve.set_defaults(func=cmd_serve)
-
-    # run
-    p_run = subparsers.add_parser("run", help="Run headless simulation")
-    p_run.add_argument("--family", default="F1")
-    p_run.add_argument("--seed", type=int, default=42)
-    p_run.add_argument("--duration", type=float, default=30.0)
-    p_run.add_argument("--objective", default="")
-    p_run.set_defaults(func=cmd_run)
-
-    # evaluate
-    p_eval = subparsers.add_parser("evaluate", help="Run evaluation benchmark")
-    p_eval.add_argument("--family", default="F1")
-    p_eval.add_argument("--runs", type=int, default=5)
-    p_eval.set_defaults(func=cmd_evaluate)
-
-    # doctor
-    p_doc = subparsers.add_parser("doctor", help="Run diagnostics")
-    p_doc.add_argument("--offline", action="store_true")
-    p_doc.set_defaults(func=cmd_doctor)
-
-    # scenario
-    p_scen = subparsers.add_parser("scenario", help="Export scenario manifest")
-    p_scen.add_argument("--family", default="F1")
-    p_scen.add_argument("--seed", type=int, default=42)
-    p_scen.set_defaults(func=cmd_scenario)
-
-    # keygen
-    p_key = subparsers.add_parser("keygen", help="Generate Ed25519 keypair")
-    p_key.set_defaults(func=cmd_keygen)
-
-    # verify-log
-    p_vlog = subparsers.add_parser("verify-log", help="Verify decision log file")
-    p_vlog.add_argument("file")
-    p_vlog.set_defaults(func=cmd_verify_log)
-
-    args = parser.parse_args()
-    args.func(args)
+def main(argv: list[str] | None = None) -> None:
+    args = build_parser().parse_args(argv)
+    try:
+        args.func(args)
+    except RunLogError as error:
+        _fail(str(error))
 
 
 if __name__ == "__main__":
