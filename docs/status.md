@@ -10,7 +10,8 @@ Updated 23 December 2026, on branch `feat/m0-honest-mission`.
 - Foresight: every plan tried in the same 64 futures, paired comparison, fact, value and policy classes, and the places where a plan loses an agent
 - Safety shield over whole routes, escalation with a timed default, operator orders and closed zones
 - Decision records with checked explanations, signed run log, `verify-log`, `replay`, `doctor`, `keygen`
-- Console, redesigned on 24 December (DESIGN.md): 3D first screen, Brief, Operate, Compare, Review, walkthrough, scenario lab, results, shared links, keyboard sheet, light theme
+- Console, redesigned on 24 December (DESIGN.md): 3D first screen, Brief, Operate, Compare, Review, walkthrough, scenario lab, results, shared links, keyboard sheet, light theme (default) and graphite dark theme
+- Every control used by hand-written script in the running app on 24 December: 24 disaster and area pairs, tour, four rivals, lab, links, recordings. Five faults found and fixed (closing a zone and a B3 link crashed in the browser, no start after the lab, hidden scale bar, overlapping chart labels)
 - New agent types declared as data, with the inspection crawler as the example
 - Website version: the same Python in the browser, recorded missions on phones, the headers of `vercel.json` applied by the local test server
 - Case study with eight figures that run the planner's code

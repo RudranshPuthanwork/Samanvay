@@ -81,9 +81,6 @@ const BANNED_TAILWIND_PALETTES = [
   "rose-",
 ];
 
-// The two signal colours are loud on purpose: they mark what needs a person, and what was lost.
-const SIGNALS = ["#ffb62e", "#ff8168", "#ff6a4d"];
-
 // Helper to convert hex to HSL
 function hexToHsl(hexStr) {
   let hex = hexStr.replace("#", "");
@@ -288,7 +285,7 @@ for (const file of allFilesToScan) {
             );
           }
           // Rule 2: Neon band (sat > 85%, lightness 45-65%)
-          if (hsl.s > 85 && hsl.l >= 45 && hsl.l <= 65 && !SIGNALS.includes(hex.toLowerCase())) {
+          if (hsl.s > 85 && hsl.l >= 45 && hsl.l <= 65) {
             addViolation(file, lineNum, `Banned neon color (saturation > 85% & lightness 45-65%): ${hex}`, line);
           }
         }

@@ -13,19 +13,19 @@ const FAMILIES: { id: Family; name: string; short: string; known: string }[] = [
     id: "F1",
     name: "Earthquake",
     short: "Blocked roads and one fire",
-    known: "Known so far: the old street map, smoke from one fire, and where survivors are more likely, in marigold.",
+    known: "Known so far: the old street map, smoke from one fire, and where survivors are more likely, in amber.",
   },
   {
     id: "F2",
     name: "Flood",
     short: "Water that keeps rising",
-    known: "Known so far: the first satellite outline of the water, and where survivors are more likely, in marigold.",
+    known: "Known so far: the first satellite outline of the water, and where survivors are more likely, in amber.",
   },
   {
     id: "F3",
     name: "Industrial fire",
     short: "Heavy smoke that turns with the wind",
-    known: "Known so far: the old street map, heavy smoke, and where survivors are more likely, in marigold.",
+    known: "Known so far: the old street map, heavy smoke, and where survivors are more likely, in amber.",
   },
   {
     id: "F4",
@@ -122,7 +122,10 @@ export function BriefStage(props: BriefStageProps) {
               onTool={setTool}
               marked={marked}
               agents={scenario.roster.map((r) => r.agent_id)}
-              onLoad={() => onLoad(plan)}
+              onLoad={() => {
+                onLoad(plan);
+                setLab(false); // The start button is on the first screen
+              }}
             />
           </div>
         ) : (
@@ -135,7 +138,7 @@ export function BriefStage(props: BriefStageProps) {
                   key={id}
                   className={`flex cursor-pointer items-baseline justify-between gap-3 border-b border-l-4 border-b-rule px-4 py-2.5 last:border-b-0 focus-within:bg-surface-raised ${
                     plan.family === id
-                      ? "border-l-attention bg-surface-raised"
+                      ? "border-l-accent bg-surface-raised"
                       : "border-l-transparent hover:bg-surface-raised"
                   }`}
                 >

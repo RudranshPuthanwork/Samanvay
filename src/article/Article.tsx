@@ -1,3 +1,4 @@
+import { setLight, useLight } from "../lib/theme";
 import { useEffect, useState } from "react";
 import { useEvidence } from "../lib/evidence";
 import { signed } from "../lib/format";
@@ -104,10 +105,7 @@ function Results() {
 
 export function Article() {
   const openings = useOpenings();
-  const [light, setLight] = useState(() => window.matchMedia("(prefers-color-scheme: light)").matches);
-  useEffect(() => {
-    document.documentElement.dataset.theme = light ? "light" : "dark";
-  }, [light]);
+  const light = useLight();
   const ready = openings !== null && typeof openings !== "string";
   return (
     <main className="article">

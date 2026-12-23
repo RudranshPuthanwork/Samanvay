@@ -22,6 +22,7 @@ export default {
       "ink-2": "var(--color-ink-2)",
       "ink-3": "var(--color-ink-3)",
       attention: "var(--color-attention)",
+      accent: "var(--color-accent)",
       action: "var(--color-action)",
       "action-ink": "var(--color-action-ink)",
       fact: "var(--color-fact)",

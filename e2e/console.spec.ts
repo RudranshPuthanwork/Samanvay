@@ -28,7 +28,7 @@ test("the planner starts in the browser and the brief is accessible", async ({ p
   await accessible(page);
   await page.getByRole("button", { name: "Scenario lab" }).click();
   await accessible(page);
-  await page.getByRole("button", { name: "Light" }).click();
+  await page.getByRole("button", { name: "Dark" }).click();
   await accessible(page);
 });
 
@@ -61,6 +61,33 @@ test("a question reaches the commander, and the answer is theirs", async ({ page
   await page.getByRole("button", { name: "End mission" }).click();
   await expect(page.getByText(/^Signature: Key/)).toBeVisible();
   await accessible(page);
+});
+
+test("a zone can be closed in the browser", async ({ page }) => {
+  await open(page, "family=F1&zone=vile_parle_west&seed=5");
+  await start(page);
+  await page.getByRole("button", { name: "Close a zone" }).click();
+  await page.locator("div.map").focus();
+  for (const key of ["ArrowRight", "Enter", "Shift+ArrowRight", "Enter", "Shift+ArrowDown", "Enter"]) {
+    await page.keyboard.press(key);
+  }
+  await page.getByRole("button", { name: "Close it" }).click();
+  await page.getByRole("button", { name: "End mission" }).click();
+  await expect(page.getByText(/^Signature: Key/)).toBeVisible();
+});
+
+test("a link to a rival the browser cannot run says so and still loads", async ({ page }) => {
+  await open(page, "family=F1&zone=vile_parle_west&seed=5&rival=B3");
+  await expect(page.getByRole("alert")).toContainText("OR-Tools");
+});
+
+test("a scenario from the lab can be started", async ({ page }) => {
+  await open(page, "family=F1&zone=vile_parle_west&seed=5");
+  await page.getByRole("button", { name: "Scenario lab" }).click();
+  await page.getByRole("button", { name: "One Cargo drone more" }).click();
+  await page.getByRole("button", { name: "Load this scenario" }).click();
+  await start(page);
+  await expect(page.getByRole("button", { name: /Cargo-2/ })).toBeVisible();
 });
 
 test("the walkthrough runs live to its last step", async ({ page }) => {

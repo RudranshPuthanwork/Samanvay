@@ -12,6 +12,7 @@ from how the work is handed out and from nothing else.
 """
 
 from collections.abc import Callable
+from importlib import import_module
 from typing import Any, Final
 
 from samanvay.core.constants import FORESIGHT_EPOCH_S, MAX_QUEUE
@@ -223,4 +224,6 @@ def make_mission(
     """A mission planned the named way."""
     if planner not in _MISSIONS:
         raise ValueError(f"There is no planner {planner!r}. Available: {', '.join(PLANNERS)}")
+    if planner == "B3":
+        import_module("ortools.constraint_solver.pywrapcp")  # Missing in a browser. Say so now, not mid-mission
     return _MISSIONS[planner](family, seed, zone, setup)

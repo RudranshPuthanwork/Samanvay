@@ -11,6 +11,7 @@ import type {
   Scenario,
 } from "../types";
 import { agentName, compass, percent } from "../lib/format";
+import { useLight } from "../lib/theme";
 import { PlateMap } from "./PlateMap";
 import type { Camera } from "./MumbaiMap";
 import { MumbaiMap, hasWebGl } from "../map/city";
@@ -53,6 +54,7 @@ export function MapPanel(props: MapPanelProps) {
   const [failure, setFailure] = useState<string | null>(() =>
     hasWebGl() ? null : "This browser has no WebGL 2, so the flat map is shown.",
   );
+  const light = useLight();
   const [flat, setFlat] = useState(failure !== null);
   const [camera, setCamera] = useState<Camera>("oblique");
   const [follow, setFollow] = useState(false);
@@ -178,7 +180,7 @@ export function MapPanel(props: MapPanelProps) {
         ) : (
           <Suspense fallback={<p className="p-4 pt-20 text-sm text-ink-3">Loading the 3D map</p>}>
             <MumbaiMap
-              key={scenario.zone}
+              key={`${scenario.zone}-${light}`}
               {...shared}
               camera={camera}
               follow={follow}

@@ -49,9 +49,9 @@ End: run the checks that apply to what changed (`pytest -q`, `npm run check:desi
 
 ## Design rules (full list in DESIGN.md; the hook in .claude/hooks enforces the scriptable ones)
 
-- The look: Mumbai at night in deep blue, only the mission lit. The 3D map is the hero, the interface round it is solid and square.
+- The look: a white and grey model of the city, the mission area in slate blue. The 3D map is the hero, the interface round it is solid and square.
 - No rounded corners, no shadows, no gradients in the interface, no blur or glass.
-- No purple, violet, indigo, magenta, and no neon colours except the two signals, marigold and coral. Marigold (`attention`) means a human is needed, or marks the one main button.
+- No purple, violet, indigo, magenta, and no neon colours. One blue (`accent`, `action`) marks what is chosen and the one main button. Amber (`attention`) means a human is needed or a report is not settled. Red means danger. Colours come from the tokens and `src/map/palette.ts` only.
 - No icon libraries (Lucide, Heroicons, Phosphor, Font Awesome, Radix icons), no emoji, no decorative SVG. Graphics are map symbols drawn in code and data charts.
 - No sidebars, no burger menus, no useless pages, no three-card layouts. One headline on the first screen, no marketing copy.
 - Every visible word is a spec term, a unit, a number, an identifier, or template output. No marketing words.

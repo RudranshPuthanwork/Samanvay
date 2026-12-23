@@ -90,6 +90,21 @@ class StepResult:
     sent: list[AgentMessage] = field(default_factory=list)
 
 
+def covers(polygon: list[Cell], cell: Cell) -> bool:
+    """Whether a cell is inside the outline or on it. Exact, and free of libraries the browser lacks."""
+    (ax, ay), (px, py) = polygon[0], cell
+    if all((bx - ax) * (cy - ay) == (cx - ax) * (by - ay) for bx, by in polygon for cx, cy in polygon):
+        return False  # The corners are on one line and enclose nothing
+    inside = False
+    for (x1, y1), (x2, y2) in zip(polygon, [*polygon[1:], polygon[0]], strict=True):
+        side = (x2 - x1) * (py - y1) - (px - x1) * (y2 - y1)
+        if side == 0 and min(x1, x2) <= px <= max(x1, x2) and min(y1, y2) <= py <= max(y1, y2):
+            return True
+        if (y1 > py) != (y2 > py) and (side > 0) == (y2 > y1):
+            inside = not inside
+    return inside
+
+
 class Mission:
     """The mission brain and the simulated world it works against."""
 
@@ -277,15 +292,12 @@ class Mission:
 
     def set_no_fly(self, polygon: list[Cell]) -> None:
         """Add a zone no agent may enter."""
-        from shapely.geometry import Point, Polygon
-
         self._require_running()
-        shape = Polygon(polygon).buffer(0)
         cells = [
             (x, y)
             for y in range(self.belief.grid_size[1])
             for x in range(self.belief.grid_size[0])
-            if shape.intersects(Point(x, y))
+            if covers(polygon, (x, y))
         ]
         if not cells:
             raise RequestError("The zone covers no cells.")

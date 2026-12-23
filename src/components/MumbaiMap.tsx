@@ -23,19 +23,17 @@ import { damage, placeBuildings, transformerFor, useFootprints, useZones } from 
 import { type Mark, agentMarks, cross, searchPeak, routes, survivorMarks } from "../map/marks";
 import { MUMBAI_ORIENTATION_PLACES, createMumbaiMapStyle } from "../map/mapStyle";
 import {
-  ATTENTION,
   BELIEF_FLOOR,
-  INK,
-  INK_3,
-  LINK,
-  SAFETY,
   SMOKE_CLOSED,
   SMOKE_EDGE,
   type Rgb,
   agentColour,
   mix,
   rgb,
+  paletteOf,
+  type Palette,
 } from "../map/palette";
+import { useLight } from "../lib/theme";
 import { type Puff, flames, scatter, smokePuffs, softSpot } from "../map/air";
 import { MODELS, ROTORS, VIEW, isFlyer, meshOf } from "../map/models";
 import type { Symbol } from "../map/symbols";
@@ -50,8 +48,6 @@ const BAND_M = 26; // Drawn height between altitude bands
 const RIDE_M = 5; // Drones hover this much above their band, so a parked one stands on its legs
 const BUILDING_M = 12; // Drawn height on the practice grid. Real zones use the mapped or estimated height.
 const RUBBLE_M = 3;
-const STANDING: [string, string] = ["#54768D", "#B4CBD8"]; // From a low block to a tower
-const FALLEN = "#B9783F";
 const TOP_PX = 44;
 const MODEL_SCALE = 1.9;
 const PAD_M = 42; // Between agents that share a cell
@@ -76,7 +72,7 @@ const AS_LIGHT = {
   blendAlphaSrcFactor: "zero",
   blendAlphaDstFactor: "one",
 } as const;
-const MATTE = { ambient: 0.5, diffuse: 0.75, shininess: 8, specularColor: [40, 52, 60] as Rgb };
+const MATTE = { ambient: 0.5, diffuse: 0.75, shininess: 8, specularColor: [44, 46, 50] as Rgb };
 
 const MESHES = {
   scout: meshOf(MODELS.scout),
@@ -89,12 +85,12 @@ const LOOK = meshOf(VIEW);
 type Body = keyof typeof MESHES;
 const bodyOf = (symbol: Symbol): Body => (symbol in MESHES ? (symbol as Body) : "rover");
 
-/** A low warm sun and a cool sky. */
-const lighting = () =>
+/** One neutral sun from the north-west, and a little light from the other side. */
+const lighting = (day: boolean) =>
   new LightingEffect({
-    sky: new AmbientLight({ color: [170, 205, 240], intensity: 0.85 }),
-    sun: new DirectionalLight({ color: [255, 226, 190], intensity: 1.35, direction: [1.4, 1, -1.5] }),
-    bounce: new DirectionalLight({ color: [110, 160, 220], intensity: 0.45, direction: [-1, -0.6, -0.6] }),
+    sky: new AmbientLight({ color: [255, 255, 255], intensity: day ? 0.95 : 0.85 }),
+    sun: new DirectionalLight({ color: [255, 250, 242], intensity: day ? 0.95 : 1.3, direction: [1.4, 1, -1.5] }),
+    bounce: new DirectionalLight({ color: [225, 235, 250], intensity: day ? 0.25 : 0.4, direction: [-1, -0.6, -0.6] }),
   });
 
 maplibregl.setWorkerUrl(workerUrl);
@@ -198,6 +194,8 @@ export function MumbaiMap(props: MumbaiMapProps) {
     follow,
     tour = false,
   } = props;
+  const light = useLight(); // The callers give the map a new key when this changes
+  const palette = paletteOf(light);
   const box = useRef<HTMLDivElement | null>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const overlay = useRef<MapLibreOverlay | null>(null);
@@ -211,9 +209,9 @@ export function MumbaiMap(props: MumbaiMapProps) {
   const footprints = useFootprints(scenario.zone, scenario.zone_mapped);
   const [cols, rows] = scenario.grid_size;
   const buildings = useMemo(() => placeBuildings(footprints, [cols, rows]), [footprints, cols, rows]);
-  const latest = useRef(props);
+  const latest = useRef({ ...props, palette, light });
   useEffect(() => {
-    latest.current = props;
+    latest.current = { ...props, palette, light };
   });
 
   useEffect(() => {
@@ -222,7 +220,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
     try {
       created = new maplibregl.Map({
         container: box.current,
-        style: createMumbaiMapStyle(zone.getBoundaryPolygonLonLat()),
+        style: createMumbaiMapStyle(zone.getBoundaryPolygonLonLat(), latest.current.palette),
         center: latest.current.scenario.zone_centre,
         ...viewFor(latest.current.camera, box.current),
         maxPitch: 72,
@@ -248,7 +246,11 @@ export function MumbaiMap(props: MumbaiMapProps) {
       // The label font must be in memory before deck.gl draws its letters.
       void document.fonts.load('500 12px "IBM Plex Mono"').then(() => {
         if (map.current !== created) return;
-        overlay.current = new MapLibreOverlay({ interleaved: true, layers: [], effects: [lighting()] });
+        overlay.current = new MapLibreOverlay({
+          interleaved: true,
+          layers: [],
+          effects: [lighting(latest.current.light)],
+        });
         created.addControl(overlay.current);
         setReady(true);
       });
@@ -319,7 +321,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
               lonLat(left + 0.1 * size, top + 0.8 * size),
             ],
             height: 0.8 + 3.4 * b,
-            colour: mix(FALLEN, "#5F4A3A", c),
+            colour: mix(...palette.fallen, c),
           };
         }),
       );
@@ -331,12 +333,14 @@ export function MumbaiMap(props: MumbaiMapProps) {
             polygon: b.lonlat,
             height,
             colour:
-              lost > 0 ? mix(FALLEN, "#6E5340", scatter(i, 0, 0)) : mix(...STANDING, Math.min(1, b.height_m / 45)),
+              lost > 0
+                ? mix(...palette.fallen, 0.8 * scatter(i, 0, 0))
+                : mix(...palette.standing, Math.min(1, b.height_m / 45)),
           };
         })
       : cells
           .filter((c) => c.kind === "building")
-          .map((c) => ({ polygon: square(c.x, c.y), height: BUILDING_M, colour: mix(...STANDING, 0.3) }));
+          .map((c) => ({ polygon: square(c.x, c.y), height: BUILDING_M, colour: mix(...palette.standing, 0.3) }));
     const roofs = blocks.map((b) => ({
       path: [...b.polygon, b.polygon[0] ?? [0, 0]].map((p): Point3 => [p[0], p[1], b.height + 0.4]),
       fallen: b.height < 6,
@@ -347,7 +351,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
         id: "floor",
         data: [{ polygon: [lonLat(0, 0), lonLat(cols, 0), lonLat(cols, rows), lonLat(0, rows)] }],
         getPolygon: (d) => d.polygon,
-        getFillColor: [38, 74, 98, mapped ? 80 : 255],
+        getFillColor: [...rgb(palette.terrain.open ?? palette.ground), mapped ? 90 : 255],
         extruded: false,
         parameters: SEE_THROUGH,
       }),
@@ -355,7 +359,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
         id: "streets",
         data: streets,
         getPolygon: (c) => square(c.x, c.y),
-        getFillColor: [62, 96, 118],
+        getFillColor: rgb(palette.terrain.road ?? palette.ink3),
         extruded: false,
         parameters: SEE_THROUGH,
       }),
@@ -363,7 +367,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
         id: "water",
         data: water,
         getPolygon: (d) => d.rings,
-        getFillColor: [28, 132, 184, 215],
+        getFillColor: [...rgb(palette.water), 220],
         extruded: false,
         parameters: SEE_THROUGH,
       }),
@@ -371,7 +375,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
         id: "shore",
         data: water.flatMap((d) => d.rings.map((path) => ({ path }))),
         getPath: (d) => d.path,
-        getColor: [150, 222, 255, 190],
+        getColor: [...rgb(palette.shore), 190],
         getWidth: 1.5,
         widthUnits: "pixels",
         parameters: SEE_THROUGH,
@@ -389,13 +393,13 @@ export function MumbaiMap(props: MumbaiMapProps) {
         id: "roofs",
         data: roofs,
         getPath: (d) => d.path,
-        getColor: (d) => (d.fallen ? [255, 190, 130, 120] : [214, 236, 250, 105]),
+        getColor: (d) => [...rgb(palette.roof), d.fallen ? 60 : 105],
         getWidth: 1,
         widthUnits: "pixels",
         parameters: SEE_THROUGH,
       }),
     ];
-  }, [frame.terrain, buildings, square, bands, lonLat, cols, rows]);
+  }, [frame.terrain, buildings, square, bands, lonLat, cols, rows, palette]);
 
   const belief = useMemo(() => {
     const high = searchPeak(frame.belief_heatmap);
@@ -409,7 +413,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
   const smokeThin = useMemo(() => outlines(frame.plume, SMOKE_EDGE), [frame.plume, outlines]);
   const smokeAhead = useMemo(() => outlines(frame.plume_forecast, SMOKE_CLOSED), [frame.plume_forecast, outlines]);
   const { fire } = scenario;
-  const smoke = useMemo(() => smokePuffs(frame.plume, fire), [frame.plume, fire]);
+  const smoke = useMemo(() => smokePuffs(frame.plume, fire, palette.smoke), [frame.plume, fire, palette]);
   const burning = useMemo(() => {
     if (!fire) return 0;
     const near = frame.plume
@@ -421,7 +425,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
   useEffect(() => {
     if (!ready || !overlay.current) return;
     if (camera === "city") {
-      still.current = cityLayers(zones, scenario.zone);
+      still.current = cityLayers(zones, scenario.zone, palette);
       overlay.current.setProps({ layers: still.current });
       return;
     }
@@ -445,9 +449,9 @@ export function MumbaiMap(props: MumbaiMapProps) {
         jointRounded: true,
         parameters,
       });
-    const [base, ...agents] = agentMarks(frame, scenario, selected);
-    const people = survivorMarks(frame);
-    const flies = (m: Mark) => isFlyer(m.symbol) && m.colour !== SAFETY;
+    const [base, ...agents] = agentMarks(frame, scenario, selected, palette);
+    const people = survivorMarks(frame, palette);
+    const flies = (m: Mark) => isFlyer(m.symbol) && m.colour !== palette.safety;
     const height = (m: Mark) => (flies(m) ? m.band * BAND_M + RIDE_M : 0);
     const place = (m: Mark, up = height(m)): Point3 => metresEast(m.cell, m.nudge * PAD_M, up);
     const markOf = new Map(agents.map((m) => [m.id, m]));
@@ -482,18 +486,19 @@ export function MumbaiMap(props: MumbaiMapProps) {
         // Agents parked side by side take turns to stand higher, so that no label covers the next.
         getPixelOffset: (m) => (m.id === "base" ? [0, 26] : [0, m.nudge > 0 && m.nudge % 2 === 0 ? -40 : -14]),
         getColor: (m) =>
-          m.agent && m.labelColour === INK
+          m.agent && m.labelColour === palette.ink
             ? rgb(m.colour)
             : m.agent
               ? rgb(m.labelColour)
               : m.id === "base"
-                ? rgb(INK_3)
-                : [12, 24, 34],
+                ? rgb(palette.ink3)
+                : rgb(palette.onSignal),
         getSize: 13,
         fontFamily: "IBM Plex Sans",
         fontWeight: 600,
         background: true,
-        getBackgroundColor: (m) => (m.agent || m.id === "base" ? [9, 22, 33, 215] : [...rgb(m.colour), 240]),
+        getBackgroundColor: (m) =>
+          m.agent || m.id === "base" ? [...rgb(palette.labelBack), 225] : [...rgb(m.colour), 240],
         backgroundPadding: [6, 3],
         transitions,
         parameters: ON_TOP,
@@ -505,14 +510,14 @@ export function MumbaiMap(props: MumbaiMapProps) {
           id: "belief",
           data: belief,
           getPolygon: (d) => d.rings,
-          getFillColor: [...rgb(ATTENTION), 30],
+          getFillColor: [...rgb(palette.attention), 30],
           parameters: SEE_THROUGH,
         }),
         new PathLayer({
           id: "belief-edge",
           data: belief.flatMap(({ level, rings }) => rings.map((path) => ({ level, path }))),
           getPath: (d) => d.path,
-          getColor: (d) => [...rgb(ATTENTION), 40 + 150 * (d.level / beliefTop)],
+          getColor: (d) => [...rgb(palette.attention), 40 + 150 * (d.level / beliefTop)],
           getWidth: 1.5,
           widthUnits: "pixels",
           parameters: SEE_THROUGH,
@@ -531,7 +536,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
         "edge",
         [{ path: loop(0.4) }],
         (d) => d.path,
-        () => "#9CCBE6",
+        () => palette.frame,
         2,
         200,
         SEE_THROUGH,
@@ -540,7 +545,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
         "no-fly",
         frame.no_fly.map(([x, y]) => ({ path: [lonLat(x, y + 1), lonLat(x + 1, y)] })),
         (d) => d.path,
-        () => SAFETY,
+        () => palette.safety,
         1.5,
       ),
     );
@@ -550,7 +555,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
           "smoke-thin",
           smokeThin,
           (d) => d.path,
-          () => SAFETY,
+          () => palette.safety,
           1,
           110,
           SEE_THROUGH,
@@ -559,7 +564,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
           "smoke-closed",
           smokeEdge,
           (d) => d.path,
-          () => SAFETY,
+          () => palette.safety,
           2.5,
         ),
       );
@@ -570,7 +575,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
           "smoke-ahead",
           smokeAhead,
           (d) => d.path,
-          () => ATTENTION,
+          () => palette.accent,
           1.5,
           170,
         ),
@@ -582,8 +587,8 @@ export function MumbaiMap(props: MumbaiMapProps) {
           data: [base],
           getPosition: (m) => raised(m.cell, 0.6),
           getRadius: 17,
-          getFillColor: [12, 28, 42, 230],
-          getLineColor: rgb(INK),
+          getFillColor: [...rgb(palette.ground), 230],
+          getLineColor: rgb(palette.ink),
           stroked: true,
           getLineWidth: 1.6,
           parameters: SEE_THROUGH,
@@ -598,7 +603,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
         ),
         getSourcePosition: (d) => raised(d.from, altitude(d.id)),
         getTargetPosition: (d) => raised(d.to, altitude(d.id)),
-        getColor: (d) => [...rgb(agentColour(d.id)), 230 * d.age ** 1.5],
+        getColor: (d) => [...rgb(agentColour(palette, d.id)), 230 * d.age ** 1.5],
         getWidth: (d) => 1 + 4 * d.age,
         parameters: SEE_THROUGH,
       }),
@@ -610,7 +615,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
           data: edges,
           getSourcePosition: (d) => d.from,
           getTargetPosition: (d) => d.to,
-          getColor: [...rgb(LINK), 150],
+          getColor: [...rgb(palette.link), 150],
           getWidth: 1.2,
           parameters: SEE_THROUGH,
         }),
@@ -623,7 +628,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
           "old-routes",
           old,
           (a) => a.ghost_route.map((c) => raised(c, altitude(a.id))),
-          (a) => agentColour(a.id),
+          (a) => agentColour(palette, a.id),
           1,
           70,
         ),
@@ -631,7 +636,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
           "routes-shade",
           routes({ frame, selected }),
           (r) => r.path.map((c) => raised(c, altitude(r.id))),
-          () => "#07131D",
+          () => palette.outline,
           5,
           130,
         ),
@@ -639,7 +644,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
           "routes",
           routes({ frame, selected }),
           (r) => r.path.map((c) => raised(c, altitude(r.id))),
-          (r) => agentColour(r.id),
+          (r) => agentColour(palette, r.id),
           2.5,
           235,
         ),
@@ -653,7 +658,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
         "preview-shade",
         (preview?.routes ?? []).map((path) => ({ path })),
         (d) => d.path.map((c) => raised(c, 6)),
-        () => "#07131D",
+        () => palette.outline,
         8,
         150,
       ),
@@ -661,21 +666,21 @@ export function MumbaiMap(props: MumbaiMapProps) {
         "preview",
         (preview?.routes ?? []).map((path) => ({ path })),
         (d) => d.path.map((c) => raised(c, 6)),
-        () => ATTENTION,
+        () => palette.accent,
         4,
       ),
       line(
         "losses",
         (preview?.losses ?? []).flatMap(({ cell }) => cross(cell).map((path) => ({ path }))),
         (d) => d.path.map((c) => raised(c, 8)),
-        () => SAFETY,
+        () => palette.safety,
         5,
       ),
       line(
         "draft",
         draft.length > 0 ? [{ path: [...draft, draft[0] ?? [0, 0]] }] : [],
         (d) => d.path.map(centre),
-        () => SAFETY,
+        () => palette.safety,
         3,
       ),
       new ScatterplotLayer<Mark>({
@@ -730,7 +735,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
             mesh: MESHES[body],
             sizeScale: MODEL_SCALE,
             getPosition: (m) => place(m, height(m) + (isFlyer(m.symbol) && flies(m) ? 0 : 1)),
-            getOrientation: (m) => [0, turns.get(m.id) ?? 0, m.colour === SAFETY ? 24 : 0],
+            getOrientation: (m) => [0, turns.get(m.id) ?? 0, m.colour === palette.safety ? 24 : 0],
             getColor: (m) => rgb(m.colour),
             material: { ambient: 0.75, diffuse: 0.6, shininess: 30, specularColor: [90, 90, 90] },
             pickable: true,
@@ -746,7 +751,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
             sizeScale: MODEL_SCALE,
             getPosition: (m) => place(m),
             getOrientation: (m) => [0, turns.get(m.id) ?? 0, 0],
-            getColor: [235, 246, 255, 78],
+            getColor: [...rgb(palette.ink), 60],
             material: false,
             transitions: moving,
             parameters: SEE_THROUGH,
@@ -770,7 +775,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
           "focus",
           [{ path: ring }],
           (d) => d.path,
-          () => ATTENTION,
+          () => palette.accent,
           3,
         ),
       );
@@ -802,6 +807,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
     lonLat,
     raised,
     metresEast,
+    palette,
   ]);
 
   // Smoke, fire and the slow turn move between messages. Everything else waits for the planner.
@@ -815,7 +821,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
     const touched = ["mousedown", "wheel", "touchstart"] as const;
     const target = map.current;
     touched.forEach((kind) => target?.on(kind, stop));
-    const puffs = (id: string, data: Puff[], light: boolean, time: number) =>
+    const puffs = (id: string, data: Puff[], fiery: boolean, time: number) =>
       new IconLayer<Puff>({
         id,
         data,
@@ -828,13 +834,13 @@ export function MumbaiMap(props: MumbaiMapProps) {
               p.cell[0] - 0.5 + 0.35 * Math.sin(0.5 * time + p.phase),
               p.cell[1] - 0.5 + 0.35 * Math.cos(0.4 * time + p.phase),
             ],
-            p.height + (light ? 0 : 2.5 * Math.sin(0.6 * time + 2 * p.phase)),
+            p.height + (fiery ? 0 : 2.5 * Math.sin(0.6 * time + 2 * p.phase)),
           ),
         getSize: (p) => p.size,
         sizeUnits: "meters",
         getColor: (p) => p.colour,
         updateTriggers: { getPosition: time },
-        parameters: light ? AS_LIGHT : SEE_THROUGH,
+        parameters: fiery && !light ? AS_LIGHT : SEE_THROUGH,
       });
     const draw = (time: number) => {
       if (!overlay.current) return;
@@ -849,7 +855,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
             getRadius: (r: number) => r * (0.6 + 0.4 * burning),
             getFillColor: [255, 120, 40, 24 * flicker],
             updateTriggers: { getFillColor: flicker },
-            parameters: AS_LIGHT,
+            parameters: light ? SEE_THROUGH : AS_LIGHT,
           }),
           puffs("flames", flames(fire, burning, time), true, time),
         );
@@ -881,6 +887,7 @@ export function MumbaiMap(props: MumbaiMapProps) {
     ready,
     camera,
     tour,
+    light,
     fire,
     burning,
     smoke,
@@ -906,13 +913,13 @@ export function MumbaiMap(props: MumbaiMapProps) {
 }
 
 /** The five districts a mission can run in, with the current one marked. */
-function cityLayers(zones: ZoneMeta[], current: string): Layer[] {
+function cityLayers(zones: ZoneMeta[], current: string, palette: Palette): Layer[] {
   return [
     new PathLayer<ZoneMeta>({
       id: "districts",
       data: zones,
       getPath: (z) => transformerFor(z.center).getBoundaryPolygonLonLat(),
-      getColor: (z) => rgb(z.id === current ? ATTENTION : INK_3),
+      getColor: (z) => rgb(z.id === current ? palette.accent : palette.ink3),
       getWidth: 4,
       widthUnits: "pixels",
     }),
@@ -922,7 +929,7 @@ function cityLayers(zones: ZoneMeta[], current: string): Layer[] {
       getPosition: (d) => d.coordinates,
       getText: (d) => d.name,
       getSize: (d) => (d.importance === "primary" ? 14 : 12),
-      getColor: (d) => rgb(d.importance === "primary" ? INK : INK_3),
+      getColor: (d) => rgb(d.importance === "primary" ? palette.ink : palette.ink3),
       getPixelOffset: [0, -14],
       fontFamily: "IBM Plex Sans",
     }),

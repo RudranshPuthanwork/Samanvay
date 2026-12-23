@@ -4,6 +4,7 @@
  */
 
 import type { StyleSpecification } from "maplibre-gl";
+import type { Palette } from "./palette";
 
 export interface PlaceLabel {
   name: string;
@@ -30,7 +31,7 @@ export const MUMBAI_ORIENTATION_PLACES: PlaceLabel[] = [
 ];
 
 /** The basemap. Its buildings are left out of the frame, where the simulated blocks stand. */
-export function createMumbaiMapStyle(frame: [number, number][]): StyleSpecification {
+export function createMumbaiMapStyle(frame: [number, number][], { city }: Palette): StyleSpecification {
   const tiles = `${window.location.origin}/mumbai.pmtiles`;
 
   return {
@@ -43,37 +44,37 @@ export function createMumbaiMapStyle(frame: [number, number][]): StyleSpecificat
         attribution: "© OpenStreetMap contributors (ODbL) · Protomaps",
       },
     },
-    light: { anchor: "map", color: "#D8E8F4", intensity: 0.42, position: [1.3, 235, 48] },
+    light: { anchor: "map", color: "#FFFFFF", intensity: city.shade, position: [1.3, 235, 48] },
     sky: {
-      "sky-color": "#0A1722",
-      "horizon-color": "#2A5470",
-      "fog-color": "#163246",
+      "sky-color": city.sky,
+      "horizon-color": city.horizon,
+      "fog-color": city.haze,
       "sky-horizon-blend": 0.7,
       "horizon-fog-blend": 0.6,
       "fog-ground-blend": 0.4,
     },
     layers: [
-      { id: "background", type: "background", paint: { "background-color": "#10212F" } },
+      { id: "background", type: "background", paint: { "background-color": city.background } },
       {
         id: "earth",
         type: "fill",
         source: "protomaps_mumbai",
         "source-layer": "earth",
-        paint: { "fill-color": "#132838" },
+        paint: { "fill-color": city.land },
       },
       {
         id: "landuse",
         type: "fill",
         source: "protomaps_mumbai",
         "source-layer": "landuse",
-        paint: { "fill-color": "#173142", "fill-opacity": 0.8 },
+        paint: { "fill-color": city.green, "fill-opacity": 0.8 },
       },
       {
         id: "water",
         type: "fill",
         source: "protomaps_mumbai",
         "source-layer": "water",
-        paint: { "fill-color": "#14587C" },
+        paint: { "fill-color": city.water },
       },
       {
         id: "roads_minor",
@@ -83,7 +84,7 @@ export function createMumbaiMapStyle(frame: [number, number][]): StyleSpecificat
         minzoom: 11,
         layout: { "line-cap": "round", "line-join": "round" },
         paint: {
-          "line-color": "#2B4C62",
+          "line-color": city.lane,
           "line-width": ["interpolate", ["exponential", 1.7], ["zoom"], 11, 0.5, 14, 1.2, 16, 4, 18, 14],
         },
       },
@@ -95,7 +96,7 @@ export function createMumbaiMapStyle(frame: [number, number][]): StyleSpecificat
         filter: ["in", ["get", "kind"], ["literal", ["highway", "major_road"]]],
         layout: { "line-cap": "round", "line-join": "round" },
         paint: {
-          "line-color": "#3F6A86",
+          "line-color": city.road,
           "line-width": ["interpolate", ["exponential", 1.7], ["zoom"], 9, 0.8, 13, 2, 16, 6, 18, 18],
         },
       },
@@ -112,11 +113,11 @@ export function createMumbaiMapStyle(frame: [number, number][]): StyleSpecificat
             ["linear"],
             ["coalesce", ["get", "height"], 10],
             0,
-            "#1C394D",
+            city.blocks[0],
             40,
-            "#2F5A75",
+            city.blocks[1],
             90,
-            "#4C7F9E",
+            city.blocks[2],
           ],
           "fill-extrusion-height": ["coalesce", ["get", "height"], 10],
           "fill-extrusion-base": 0,

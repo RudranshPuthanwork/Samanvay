@@ -3,6 +3,7 @@ import type { Cell, ClientMessage, MapAction, MissionPlan, Preview } from "../ty
 import { useConsole } from "../lib/useConsole";
 import { clock } from "../lib/format";
 import { type Link, planOf, writeLink } from "../lib/link";
+import { setLight, useLight } from "../lib/theme";
 import type { Transport } from "../lib/transport";
 import { BriefStage } from "./BriefStage";
 import { CompareStage } from "./CompareStage";
@@ -37,7 +38,7 @@ export function Console({ transport, link, onRecordings }: ConsoleProps) {
   const { scenario, mission, history, escalation } = state;
   const phase = mission?.phase ?? "awaiting";
   const [stage, setStage] = useState<Stage>(link.view === "results" ? "review" : "brief");
-  const [light, setLight] = useState(false);
+  const light = useLight();
   const [selected, setSelected] = useState<string | null>(null);
   const [record, setRecord] = useState<number | null>(null);
   const [focus, setFocus] = useState<Cell | null>(null);
@@ -49,10 +50,6 @@ export function Console({ transport, link, onRecordings }: ConsoleProps) {
   const [draft, setDraft] = useState<MissionPlan | null>(null);
   const [asked, setAsked] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = light ? "light" : "dark";
-  }, [light]);
 
   const load = useCallback(
     (plan: MissionPlan) => {
@@ -163,7 +160,7 @@ export function Console({ transport, link, onRecordings }: ConsoleProps) {
         onPlay={togglePlay}
         onSpeed={(speed) => send({ type: "SIM_CONTROL", action: "speed", speed })}
         onEnd={() => send({ type: "MISSION_END" })}
-        onTheme={() => setLight((l) => !l)}
+        onTheme={() => setLight(!light)}
         onShare={share}
         onKeys={() => setKeys(true)}
       />
@@ -221,7 +218,7 @@ export function Console({ transport, link, onRecordings }: ConsoleProps) {
           {stage === "operate" && <KpiLine kpis={frame.kpis} />}
           {stage === "operate" && phase === "paused" && !guided && history.length > 1 && (
             <div className="flex h-11 shrink-0 items-center gap-4 border-b border-rule bg-surface px-4 text-sm">
-              <label htmlFor="back" className="text-attention">
+              <label htmlFor="back" className="font-medium">
                 Paused. Look back
               </label>
               <input

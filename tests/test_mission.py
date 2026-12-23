@@ -1,14 +1,17 @@
 """The mission loop end to end: what the brain does with what it is told."""
 
+import itertools
 import math
+import random
 
 import pytest
 from conftest import Recorded, launch
+from shapely.geometry import Point, Polygon
 
 from samanvay.core.constants import CELL_METERS
 from samanvay.core.models import EventOrigin, EventType, PolicyConfig, TaskStatus, TaskType
 from samanvay.core.registry import STANDARD_AGENT_TYPES
-from samanvay.run.mission import Mission, RequestError
+from samanvay.run.mission import Mission, RequestError, covers
 
 OPEN = (TaskStatus.PENDING, TaskStatus.ASSIGNED, TaskStatus.EXECUTING)
 
@@ -128,3 +131,16 @@ def test_an_ended_mission_cannot_be_moved_on(long_run: Recorded) -> None:
         long_run.mission.step()
     with pytest.raises(RequestError):
         long_run.mission.inject(EventType.AFTERSHOCK, cell=(20, 20))
+
+
+def test_a_closed_zone_is_the_shape_that_was_drawn() -> None:
+    """The browser has no shapely, so the rule is written out. It has to give the same cells."""
+    rng = random.Random(3)
+    for _ in range(300):
+        corners = [(rng.randrange(14), rng.randrange(14)) for _ in range(rng.choice([3, 4, 5]))]
+        shape = Polygon(corners)
+        if not shape.is_valid:
+            continue
+        for cell in itertools.product(range(14), range(14)):
+            assert covers(corners, cell) == shape.intersects(Point(cell)), (corners, cell)
+    assert not covers([(1, 1), (3, 3), (5, 5)], (3, 3))

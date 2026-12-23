@@ -82,7 +82,7 @@ export function EscalationDialog({ escalation, t, onChoose, onPreview }: Escalat
             aria-selected={i === selected}
             onClick={() => setSelected(i)}
             className={`cursor-pointer border-b border-l-4 border-b-rule px-4 py-3 last:border-b-0 ${
-              i === selected ? "border-l-attention bg-surface-raised" : "border-l-transparent hover:bg-surface-raised"
+              i === selected ? "border-l-accent bg-surface-raised" : "border-l-transparent hover:bg-surface-raised"
             }`}
           >
             <div className="flex items-baseline justify-between gap-3">

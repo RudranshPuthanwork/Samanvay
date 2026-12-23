@@ -1,7 +1,7 @@
 import type { Cell, Frame, MapProps, Scenario } from "../types";
 import { agentLabel } from "../lib/format";
 import type { Symbol } from "./symbols";
-import { ATTENTION, BELIEF_FLOOR, FACT, INK, INK_3, SAFETY, agentColour } from "./palette";
+import { BELIEF_FLOOR, type Palette, agentColour } from "./palette";
 
 const REPORTED = 0.25; // The planner sends an agent to check a cell from here
 const PARKED_CELLS = 1.5;
@@ -19,16 +19,16 @@ export interface Mark {
   nudge: number; // Sideways step in symbol widths, for agents that share a cell or stand on the pads
 }
 
-export function agentMarks(frame: Frame, scenario: Scenario, selected: string | null): Mark[] {
+export function agentMarks(frame: Frame, scenario: Scenario, selected: string | null, palette: Palette): Mark[] {
   const sharing = new Map<string, number>();
   const base: Mark = {
     id: "base",
     agent: null,
     cell: scenario.base,
     symbol: "base",
-    colour: INK_3,
+    colour: palette.ink3,
     label: "BS",
-    labelColour: INK_3,
+    labelColour: palette.ink3,
     band: 0,
     nudge: 0,
   };
@@ -45,9 +45,9 @@ export function agentMarks(frame: Frame, scenario: Scenario, selected: string | 
       agent: agent.id,
       cell,
       symbol: scenario.roster.find((row) => row.agent_id === agent.id)?.symbol ?? "rover",
-      colour: gone ? SAFETY : agent.id === selected ? ATTENTION : agentColour(agent.id),
+      colour: gone ? palette.safety : agent.id === selected ? palette.accent : agentColour(palette, agent.id),
       label: `${agentLabel(agent.id)}${gone ? " out" : agent.connected ? "" : " silent"}`,
-      labelColour: gone || !agent.connected ? SAFETY : INK,
+      labelColour: gone || !agent.connected ? palette.safety : palette.ink,
       band: gone || parked ? 0 : agent.alt_band,
       nudge,
     };
@@ -55,7 +55,7 @@ export function agentMarks(frame: Frame, scenario: Scenario, selected: string | 
   return [base, ...agents];
 }
 
-export function survivorMarks(frame: Frame): Mark[] {
+export function survivorMarks(frame: Frame, palette: Palette): Mark[] {
   return frame.detections
     .filter((d) => d.status !== "false_alarm")
     .map((d) => {
@@ -66,9 +66,9 @@ export function survivorMarks(frame: Frame): Mark[] {
         agent: null,
         cell: d.cell,
         symbol: confirmed ? "confirmed" : "unconfirmed",
-        colour: aided ? FACT : confirmed ? SAFETY : ATTENTION,
+        colour: aided ? palette.fact : confirmed ? palette.safety : palette.attention,
         label: aided ? "aided" : confirmed ? (d.urgency ?? "confirmed") : `${(100 * d.posterior).toFixed(0)} %`,
-        labelColour: INK,
+        labelColour: palette.ink,
         band: 0,
         nudge: 0,
       };

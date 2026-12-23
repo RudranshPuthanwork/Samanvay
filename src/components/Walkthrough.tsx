@@ -75,7 +75,7 @@ export function Walkthrough({ state, send, onStage, onLookBack, onLeave }: Walkt
   return (
     <section
       aria-labelledby="beat-title"
-      className="flex min-h-[92px] shrink-0 items-center gap-8 border-b-2 border-attention bg-surface-raised px-4 py-3"
+      className="flex min-h-[92px] shrink-0 items-center gap-8 border-b-2 border-accent bg-surface-raised px-4 py-3"
     >
       <div className="min-w-0 flex-1" aria-live="polite">
         <h2 id="beat-title" className="text-xl font-semibold">

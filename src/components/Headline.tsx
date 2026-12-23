@@ -1,3 +1,5 @@
+import { useLight } from "../lib/theme";
+
 /** What this is, in one line. The same words stay while the planner loads. */
 export function Headline() {
   return (
@@ -12,7 +14,16 @@ export function Headline() {
 }
 
 /** A still of the city, until the 3D map is ready. */
-export const CityStill = () => <img src="/city.webp" alt="" className="absolute inset-0 h-full w-full object-cover" />;
+export function CityStill() {
+  const light = useLight();
+  return (
+    <img
+      src={light ? "/city.webp" : "/city-dark.webp"}
+      alt=""
+      className="absolute inset-0 h-full w-full object-cover"
+    />
+  );
+}
 
 interface BootStageProps {
   progress: string;

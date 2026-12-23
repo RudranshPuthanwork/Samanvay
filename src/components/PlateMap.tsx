@@ -2,31 +2,20 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { contours } from "d3-contour";
 import type { Cell, Grid, MapProps, Pin } from "../types";
 import { agentMarks, cross, searchPeak, routes, survivorMarks } from "../map/marks";
-import {
-  ATTENTION,
-  GROUND,
-  INK,
-  INK_3,
-  SAFETY,
-  SMOKE_CLOSED,
-  SMOKE_EDGE,
-  TERRAIN,
-  agentColour,
-  mix,
-  rgb,
-} from "../map/palette";
+import { SMOKE_CLOSED, SMOKE_EDGE, agentColour, mix, paletteOf, rgb } from "../map/palette";
+import { useLight } from "../lib/theme";
 import { damage, placeBuildings, useFootprints } from "../lib/zone";
 import { drawSymbol } from "../map/symbols";
 
 const NO_PINS: Pin[] = [];
 const HIT_PX = 18;
-const STANDING = "#4A7089";
 const PITCH = 46;
 const FAINT = 0.08; // Belief below this share of the peak is not drawn // Room for a symbol and its two-letter label
 
 /** The mission area as a flat plate on a 2D canvas. Needs no graphics card. */
 export function PlateMap(props: MapProps) {
   const { frame, scenario, layers, selected, trails, preview, draft, focus, picking, pins = NO_PINS } = props;
+  const palette = paletteOf(useLight());
   const box = useRef<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -53,7 +42,7 @@ export function PlateMap(props: MapProps) {
     canvas.current.width = size.width * ratio;
     canvas.current.height = size.height * ratio;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.fillStyle = GROUND;
+    ctx.fillStyle = palette.ground;
     ctx.fillRect(0, 0, size.width, size.height);
 
     const at = ([x, y]: Cell): Cell => [left + (x + 0.5) * unit, top + (y + 0.5) * unit];
@@ -98,7 +87,7 @@ export function PlateMap(props: MapProps) {
     fillCells((x, y) => {
       const kind = frame.terrain[y]?.[x] ?? "open";
       // Mapped buildings are drawn as their real outline further down.
-      return TERRAIN[kind === "building" && buildings.length > 0 ? "open" : kind] ?? null;
+      return palette.terrain[kind === "building" && buildings.length > 0 ? "open" : kind] ?? null;
     });
     ctx.save();
     ctx.beginPath();
@@ -111,9 +100,9 @@ export function PlateMap(props: MapProps) {
       const wreck = damage(building, frame.terrain);
       const share = building.cells.reduce((sum, cell) => sum + believed(cell), 0) / building.cells.length;
       building.cells.forEach((cell) => housed.add(cell.join()));
-      const [r, g, b] = mix(STANDING, TERRAIN.rubble ?? STANDING, wreck);
+      const [r, g, b] = mix(palette.terrain.building ?? palette.ink, palette.fallen[0], wreck);
       const tint = layers.belief && share > FAINT ? 0.6 * share : 0;
-      const [r2, g2, b2] = rgb(ATTENTION);
+      const [r2, g2, b2] = rgb(palette.attention);
       ctx.fillStyle = `rgb(${[r + tint * (r2 - r), g + tint * (g2 - g), b + tint * (b2 - b)].map(Math.round).join()})`;
       ctx.beginPath();
       building.coords.forEach(([x, y], i) => {
@@ -126,19 +115,19 @@ export function PlateMap(props: MapProps) {
     if (layers.belief) {
       fillCells((x, y) => {
         const share = housed.has(`${x},${y}`) ? 0 : believed([x, y]);
-        return share > FAINT ? `rgba(255, 182, 46, ${(0.45 * share).toFixed(3)})` : null;
+        return share > FAINT ? `rgba(${rgb(palette.attention).join()}, ${(0.45 * share).toFixed(3)})` : null;
       });
     }
     if (layers.smoke) {
       fillCells((x, y) => {
         const level = frame.plume[y]?.[x] ?? 0;
-        return level > 0.05 ? `rgba(214, 222, 228, ${(0.55 * level).toFixed(3)})` : null;
+        return level > 0.05 ? `rgba(${palette.smoke[1].join()}, ${(0.55 * level).toFixed(3)})` : null;
       });
-      outline(frame.plume, SMOKE_CLOSED, SAFETY, []);
-      outline(frame.plume, SMOKE_EDGE, "rgba(255, 106, 77, 0.6)", []);
+      outline(frame.plume, SMOKE_CLOSED, palette.safety, []);
+      outline(frame.plume, SMOKE_EDGE, `rgba(${rgb(palette.safety).join()}, 0.6)`, []);
     }
-    if (layers.forecast) outline(frame.plume_forecast, SMOKE_CLOSED, SAFETY, [5, 4]);
-    ctx.strokeStyle = SAFETY;
+    if (layers.forecast) outline(frame.plume_forecast, SMOKE_CLOSED, palette.safety, [5, 4]);
+    ctx.strokeStyle = palette.safety;
     ctx.lineWidth = 1;
     for (const cell of frame.no_fly) {
       const [x, y] = at(cell);
@@ -151,31 +140,31 @@ export function PlateMap(props: MapProps) {
     if (layers.radio) {
       for (const [a, b] of frame.radio_edges) {
         const ends = [a, b].map((id) => (id === "base" ? scenario.base : frame.agents[id]?.pos));
-        if (ends[0] && ends[1]) line([ends[0], ends[1]], INK_3, 1);
+        if (ends[0] && ends[1]) line([ends[0], ends[1]], palette.ink3, 1);
       }
     }
     for (const [id, trail] of Object.entries(trails)) {
       ctx.globalAlpha = 0.4;
-      line(trail, agentColour(id), 1);
+      line(trail, agentColour(palette, id), 1);
       ctx.globalAlpha = 1;
     }
     if (layers.routes && preview === null) {
       for (const agent of Object.values(frame.agents)) {
         ctx.globalAlpha = 0.3;
-        if (agent.ghost_route.length > 1) line(agent.ghost_route, agentColour(agent.id), 1);
+        if (agent.ghost_route.length > 1) line(agent.ghost_route, agentColour(palette, agent.id), 1);
         ctx.globalAlpha = 1;
       }
-      for (const { id, path } of routes({ frame, selected })) line(path, agentColour(id), 2, [6, 4]);
+      for (const { id, path } of routes({ frame, selected })) line(path, agentColour(palette, id), 2, [6, 4]);
     }
-    for (const path of preview?.routes ?? []) line(path, ATTENTION, 2);
+    for (const path of preview?.routes ?? []) line(path, palette.accent, 2);
     for (const { cell } of preview?.losses ?? []) {
-      for (const stroke of cross(cell)) line(stroke, SAFETY, 2);
+      for (const stroke of cross(cell)) line(stroke, palette.safety, 2);
     }
     if (draft.length > 0) {
-      line([...draft, draft[0] ?? [0, 0]], SAFETY, 2);
+      line([...draft, draft[0] ?? [0, 0]], palette.safety, 2);
       for (const corner of draft) {
         const [x, y] = at(corner);
-        ctx.fillStyle = SAFETY;
+        ctx.fillStyle = palette.safety;
         ctx.fillRect(x - 3, y - 3, 6, 6);
       }
     }
@@ -187,28 +176,28 @@ export function PlateMap(props: MapProps) {
       const { width } = ctx.measureText(text);
       // At the right edge the text goes to the left of its mark.
       const x = right + width + 2 > size.width ? right - width - 2 * (r + 5) : right;
-      ctx.fillStyle = GROUND;
+      ctx.fillStyle = palette.ground;
       ctx.fillRect(x - 3, y - 9, width + 6, 18);
       ctx.fillStyle = colour;
       ctx.fillText(text, x, y + 0.5);
     };
-    for (const mark of [...survivorMarks(frame), ...agentMarks(frame, scenario, selected)]) {
+    for (const mark of [...survivorMarks(frame, palette), ...agentMarks(frame, scenario, selected, palette)]) {
       const [cx, y] = at(mark.cell);
       const x = cx + mark.nudge * PITCH;
-      drawSymbol(ctx, mark.symbol, x, y, r, mark.colour, GROUND);
+      drawSymbol(ctx, mark.symbol, x, y, r, mark.colour, palette.ground);
       label(mark.label, x + r + 4, y, mark.labelColour);
     }
     for (const pin of pins) {
       const [x, y] = at(pin.cell);
       if (pin.kind === "rubble" || pin.kind === "water") {
-        ctx.fillStyle = TERRAIN[pin.kind] ?? INK;
+        ctx.fillStyle = palette.terrain[pin.kind] ?? palette.ink;
         ctx.fillRect(x - unit / 2, y - unit / 2, Math.ceil(unit), Math.ceil(unit));
-        ctx.strokeStyle = INK_3;
+        ctx.strokeStyle = palette.ink3;
         ctx.lineWidth = 1;
         ctx.strokeRect(x - unit / 2, y - unit / 2, unit, unit);
         continue;
       }
-      ctx.strokeStyle = pin.kind === "survivor" ? SAFETY : ATTENTION;
+      ctx.strokeStyle = pin.kind === "survivor" ? palette.safety : palette.attention;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(x - r, y);
@@ -216,25 +205,26 @@ export function PlateMap(props: MapProps) {
       ctx.moveTo(x, y - r);
       ctx.lineTo(x, y + r);
       ctx.stroke();
-      label(pin.label, x + r + 4, y, INK);
+      label(pin.label, x + r + 4, y, palette.ink);
     }
     if (focus) {
       const [x, y] = at(focus);
-      ctx.strokeStyle = ATTENTION;
+      ctx.strokeStyle = palette.accent;
       ctx.lineWidth = 2;
       ctx.strokeRect(x - 14, y - 14, 28, 28);
     }
 
     const metres = 100;
     const bar = (metres / 10) * unit;
-    ctx.fillStyle = INK;
-    ctx.fillRect(size.width - bar - 14, size.height - 14, bar, 2);
+    ctx.fillStyle = palette.ink;
+    ctx.fillRect(size.width - bar - 14, size.height - 72, bar, 2);
     ctx.textAlign = "right";
-    ctx.fillText(`${metres} m`, size.width - 14, size.height - 24);
-    ctx.fillText("N", size.width - 14, 14);
-    ctx.fillRect(size.width - 18.5, 22, 1, 14);
+    ctx.fillText(`${metres} m`, size.width - 14, size.height - 82);
+    ctx.fillText("N", size.width - 14, size.height - 132);
+    ctx.fillRect(size.width - 18.5, size.height - 122, 1, 18);
     ctx.textAlign = "left";
   }, [
+    palette,
     frame,
     scenario,
     layers,
@@ -268,7 +258,7 @@ export function PlateMap(props: MapProps) {
     }
     const rect = e.currentTarget.getBoundingClientRect();
     const [mx, my] = [e.clientX - rect.left, e.clientY - rect.top];
-    const hit = agentMarks(frame, scenario, selected).find(
+    const hit = agentMarks(frame, scenario, selected, palette).find(
       (m) =>
         m.agent !== null &&
         Math.hypot(left + (m.cell[0] + 0.5) * unit + m.nudge * PITCH - mx, top + (m.cell[1] + 0.5) * unit - my) <

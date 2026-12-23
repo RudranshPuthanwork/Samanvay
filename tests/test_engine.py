@@ -1,6 +1,7 @@
 """The transport-free engine that the server and the browser both run."""
 
 import json
+import sys
 
 import pytest
 
@@ -81,3 +82,11 @@ def test_a_question_slows_the_clock_to_normal():
     assert engine.pace == 1.0
     engine.mission.escalations.active = None
     assert engine.pace == 20.0
+
+
+def test_a_rival_that_cannot_run_here_is_refused_before_the_mission(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "ortools.constraint_solver.pywrapcp", None)  # As in a browser
+    engine = Engine("F1", 5, "practice", n_rollouts=8)
+    answers = _ask(engine, type="SIM_CONTROL", action="reset", family="F1", zone="practice", seed=5, rival="B3")
+    assert any(isinstance(a, ErrorMessage) and "OR-Tools" in a.model_dump_json() for a in answers)
+    assert engine.rival is None

@@ -4,46 +4,49 @@
 
 :root {
   color-scheme: dark;
-  --color-ground: #0c1c2a;
-  --color-surface: #102636;
-  --color-surface-raised: #183548;
-  --color-rule: #234357;
-  --color-rule-strong: #43677d;
-  --color-ink: #f2f6f8;
-  --color-ink-2: #b7c8d3;
-  --color-ink-3: #93abba;
-  --color-attention: #ffb62e;
-  --color-action: #ffb62e;
-  --color-action-ink: #0c1c2a;
-  --color-fact: #5fd3a2;
-  --color-policy: #8db8e0;
-  --color-safety: #ff8168;
-  --agent-scout-1: #7ccbff;
-  --agent-scout-2: #7fe3d2;
-  --agent-cargo-1: #f6e27a;
-  --agent-rover-1: #ffa88f;
-  --agent-relay-1: #dce7ee;
+  --color-ground: #16191d;
+  --color-surface: #1c2025;
+  --color-surface-raised: #282d34;
+  --color-rule: #343a42;
+  --color-rule-strong: #5b6570;
+  --color-ink: #f3f4f6;
+  --color-ink-2: #c0c6ce;
+  --color-ink-3: #9ca4ae;
+  --color-accent: #6fa8e8;
+  --color-action: #2f6cb3;
+  --color-action-ink: #ffffff;
+  --color-attention: #e6ae48;
+  --color-fact: #6cc698;
+  --color-policy: #a9bcd2;
+  --color-safety: #f28570;
+  --agent-scout-1: #6fa8e8;
+  --agent-scout-2: #62c2bc;
+  --agent-cargo-1: #d8c98c;
+  --agent-rover-1: #e09f84;
+  --agent-relay-1: #cdd3da;
 }
 
 [data-theme="light"] {
   color-scheme: light;
-  --color-ground: #e8eef2;
+  --color-ground: #f4f5f7;
   --color-surface: #ffffff;
-  --color-surface-raised: #dbe6ed;
-  --color-rule: #c5d3dc;
-  --color-rule-strong: #7d96a6;
-  --color-ink: #0c1c2a;
-  --color-ink-2: #35505f;
-  --color-ink-3: #4b6575;
-  --color-attention: #855200;
-  --color-fact: #12633f;
-  --color-policy: #245a8b;
-  --color-safety: #ad2f18;
-  --agent-scout-1: #1b628f;
-  --agent-scout-2: #12665a;
-  --agent-cargo-1: #6b5700;
-  --agent-rover-1: #9b3a1f;
-  --agent-relay-1: #435b69;
+  --color-surface-raised: #e9ecf0;
+  --color-rule: #d9dde2;
+  --color-rule-strong: #87919c;
+  --color-ink: #14181d;
+  --color-ink-2: #414a54;
+  --color-ink-3: #5b6570;
+  --color-accent: #1f5fa8;
+  --color-action: #1f5fa8;
+  --color-attention: #8f5600;
+  --color-fact: #1b6b43;
+  --color-policy: #3f5b7a;
+  --color-safety: #b0301b;
+  --agent-scout-1: #1f5fa8;
+  --agent-scout-2: #0e6f68;
+  --agent-cargo-1: #735600;
+  --agent-rover-1: #a03c1c;
+  --agent-relay-1: #3f4a56;
 }
 
 * {
@@ -83,13 +86,15 @@ body,
       background-color 120ms cubic-bezier(0.2, 0, 0, 1);
   }
   .button:hover:not(:disabled) {
-    @apply border-attention;
+    @apply border-accent;
   }
   .button.is-primary {
     @apply border-action bg-action px-5 py-2.5 text-base font-semibold text-action-ink;
   }
   .button.is-primary:hover:not(:disabled) {
-    @apply border-ink bg-ink text-ground;
+    background: color-mix(in srgb, var(--color-action) 82%, black);
+    border-color: transparent;
+    color: var(--color-action-ink);
   }
   .button.is-small {
     @apply px-2.5 py-1 text-xs;
@@ -102,7 +107,7 @@ body,
   }
   .text-button.is-on {
     @apply bg-surface-raised font-medium text-ink;
-    border-bottom: 2px solid var(--color-attention);
+    border-bottom: 2px solid var(--color-accent);
     padding-bottom: 2px;
   }
   .button:disabled,
@@ -174,9 +179,9 @@ html.reads #root {
   background: var(--color-rule-strong);
 }
 
-/* Square focus outline in attention */
+/* Square focus outline in the accent */
 :focus-visible {
-  outline: 2px solid var(--color-attention) !important;
+  outline: 2px solid var(--color-accent) !important;
   outline-offset: 1px;
 }
 
@@ -192,8 +197,8 @@ input[type="checkbox"] {
   cursor: pointer;
 }
 input[type="checkbox"]:checked {
-  background: var(--color-attention);
-  border-color: var(--color-attention);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
 }
 
 input[type="range"] {
@@ -211,7 +216,7 @@ input[type="range"]::-webkit-slider-thumb {
   width: 10px;
   height: 20px;
   margin-top: -8px;
-  background: var(--color-attention);
+  background: var(--color-accent);
   border: 0;
 }
 input[type="range"]::-moz-range-track {
@@ -221,6 +226,6 @@ input[type="range"]::-moz-range-track {
 input[type="range"]::-moz-range-thumb {
   width: 10px;
   height: 20px;
-  background: var(--color-attention);
+  background: var(--color-accent);
   border: 0;
 }

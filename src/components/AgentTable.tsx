@@ -92,7 +92,7 @@ export function AgentTable({ frame, roster, selected, onSelect }: AgentTableProp
                     style={{ width: `${100 * agent.battery}%` }}
                   />
                   <span
-                    className="absolute -inset-y-1 w-0.5 bg-attention"
+                    className="absolute -inset-y-1 w-0.5 bg-ink"
                     style={{ left: `${Math.min(100, 100 * agent.reserve_required)}%` }}
                   />
                 </span>

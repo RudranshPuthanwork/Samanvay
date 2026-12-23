@@ -13,8 +13,6 @@ export interface Puff {
 const SEEN_FROM = 0.05;
 const MOST = 700;
 const WARM: Rgb = [255, 138, 64];
-const THICK: Rgb = [104, 110, 120];
-const THIN: Rgb = [176, 188, 198];
 
 /** The same number between 0 and 1 for the same cell every time, so that smoke does not flicker. */
 export function scatter(x: number, y: number, n: number): number {
@@ -22,7 +20,7 @@ export function scatter(x: number, y: number, n: number): number {
   return v - Math.floor(v);
 }
 
-export function smokePuffs(grid: Grid, fire: Cell | null): Puff[] {
+export function smokePuffs(grid: Grid, fire: Cell | null, [thick, thin]: [Rgb, Rgb]): Puff[] {
   const puffs: Puff[] = [];
   grid.forEach((row, y) =>
     row.forEach((level, x) => {
@@ -35,7 +33,7 @@ export function smokePuffs(grid: Grid, fire: Cell | null): Puff[] {
         const heat = near * (1 - lift) * 0.75;
         const grey = Math.min(1, level * 1.3) * (1 - 0.5 * lift);
         const shade = [0, 1, 2].map((i) => {
-          const base = (THIN[i] ?? 0) + grey * ((THICK[i] ?? 0) - (THIN[i] ?? 0));
+          const base = (thin[i] ?? 0) + grey * ((thick[i] ?? 0) - (thin[i] ?? 0));
           return Math.round(base + heat * ((WARM[i] ?? 0) - base));
         }) as Rgb;
         puffs.push({

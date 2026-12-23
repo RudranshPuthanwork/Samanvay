@@ -56,7 +56,7 @@ export function ParetoChart({ options, selected, onSelect }: ParetoChartProps) {
         </text>
       </g>
       {options.map((o, i) => {
-        const colour = i === selected ? "var(--color-attention)" : "var(--color-ink-2)";
+        const colour = i === selected ? "var(--color-accent)" : "var(--color-ink-2)";
         const [cx, cy] = [x(o.p_agent_loss), y(o.esa_mean)];
         return (
           <g

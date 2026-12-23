@@ -30,6 +30,8 @@ export function DivergenceChart({ race, duration, names, marked, onPick }: Diver
   const [oursY, theirsY] = [y(last?.ours.aid ?? 0), y(last?.theirs.aid ?? 0)];
   const apart = Math.max(0, 16 - Math.abs(oursY - theirsY)) / 2;
   const down = oursY > theirsY ? 1 : -1;
+  // The lower label stays above the time axis.
+  const lift = Math.max(0, Math.max(oursY, theirsY) + apart + 8 - (H - PAD.bottom));
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
@@ -54,14 +56,14 @@ export function DivergenceChart({ race, duration, names, marked, onPick }: Diver
           </text>
         ))}
       </g>
-      <path d={steps("theirs")} fill="none" stroke="var(--color-policy)" strokeWidth={2.5} strokeDasharray="6 3" />
-      <path d={steps("ours")} fill="none" stroke="var(--color-attention)" strokeWidth={2.5} />
+      <path d={steps("theirs")} fill="none" stroke="var(--color-ink-3)" strokeWidth={2.5} strokeDasharray="6 3" />
+      <path d={steps("ours")} fill="none" stroke="var(--color-accent)" strokeWidth={2.5} />
       {last && (
         <g fontSize={12}>
-          <text x={x(last.t) + 8} y={oursY + 4 + down * apart} fill="var(--color-attention)" fontWeight={600}>
+          <text x={x(last.t) + 8} y={oursY + 4 + down * apart - lift} fill="var(--color-accent)" fontWeight={600}>
             {names.ours} {last.ours.aid.toFixed(2)}
           </text>
-          <text x={x(last.t) + 8} y={theirsY + 4 - down * apart} fill="var(--color-policy)">
+          <text x={x(last.t) + 8} y={theirsY + 4 - down * apart - lift} fill="var(--color-ink-3)">
             {names.theirs} {last.theirs.aid.toFixed(2)}
           </text>
         </g>

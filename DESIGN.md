@@ -9,15 +9,16 @@ conflict on anything visual, this file wins (overrides listed in section 8).
 
 ## 1. Concept
 
-Mumbai at night in deep blue, with only the mission lit. The 3D city is the hero: real
-streets and buildings, robots you can recognise, fire that burns and water that shines.
-Marigold, the roof of a Mumbai taxi, means one thing: this needs a person, or a person
-chose it. Everything round the map is solid, square and quiet, so the map can be loud.
+An architectural model of the city on a planner's table. The city round the mission is
+white and grey, the mission area is slate blue, and the interface is neutral with one
+calm blue. Strong colour appears only where it means something: fire, survivors, risk,
+and an open question to the commander. If a colour does not carry meaning, it goes.
 
 The first screen says what this is in one line, shows the chosen area, and starts a
 mission with one button. No marketing copy, login, settings page or about page.
 
-(Changed on 24 December 2026. Before that the console was a flat grey instrument with
+(Changed twice on 24 December 2026. A deep blue city with marigold buttons was tried first
+and dropped because it looked like a game and not like a professional tool. Before that the console was a flat grey instrument with
 small type. It was exact, but nothing stood out and a newcomer could not tell what it was.)
 
 ---
@@ -64,51 +65,45 @@ Defined as CSS custom properties and Tailwind theme values. The Tailwind palette
 is **replaced** (`theme.colors`, not `theme.extend.colors`) so default palette
 classes cannot be used.
 
-### 3.1 Dark theme (default)
+### 3.1 Interface
 
-| Token | Hex | Use |
+The light theme is the default. The dark theme is graphite, for a dim room. A text link in
+the header changes it, for the console, the map and the case study. It is held in memory only.
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `ground` | `#f4f5f7` | `#16191d` | App background |
+| `surface` | `#ffffff` | `#1c2025` | Panel background |
+| `surface-raised` | `#e9ecf0` | `#282d34` | Chosen row, buttons |
+| `rule` | `#d9dde2` | `#343a42` | 1 px dividers |
+| `rule-strong` | `#87919c` | `#5b6570` | Outlines |
+| `ink` | `#14181d` | `#f3f4f6` | Primary text |
+| `ink-2` | `#414a54` | `#c0c6ce` | Secondary text |
+| `ink-3` | `#5b6570` | `#9ca4ae` | Tertiary, disabled |
+| `accent` | `#1f5fa8` | `#6fa8e8` | Selection, focus, SAMANVAY in charts, planned routes in preview |
+| `action` | `#1f5fa8` | `#2f6cb3` | Fill of the one main button on a screen, with white text |
+| `attention` | `#8f5600` | `#e6ae48` | Amber. An open question to the commander, or an unsettled report |
+| `fact` | `#1b6b43` | `#6cc698` | FACT tag, passed, aided |
+| `policy` | `#3f5b7a` | `#a9bcd2` | POLICY tag |
+| `safety` | `#b0301b` | `#f28570` | SAFETY tag, shield, no-fly, low battery, lost |
+
+### 3.2 Agents
+
+| Agent | Light | Dark |
 |---|---|---|
-| `ground` | `#0C1C2A` | App background |
-| `surface` | `#102636` | Panel background |
-| `surface-raised` | `#183548` | Active row, buttons |
-| `rule` | `#234357` | 1 px dividers |
-| `rule-strong` | `#43677D` | Outlines, emphasis rules |
-| `ink` | `#F2F6F8` | Primary text |
-| `ink-2` | `#B7C8D3` | Secondary text |
-| `ink-3` | `#93ABBA` | Tertiary, disabled |
-| `attention` | `#FFB62E` | Marigold. Needs a person, or a person chose it |
-| `action` | `#FFB62E` | Fill of the one main button on a screen, in both themes |
-| `fact` | `#5FD3A2` | FACT tag, passed, aided |
-| `policy` | `#8DB8E0` | POLICY tag |
-| `safety` | `#FF8168` | SAFETY tag, shield, no-fly, low battery, lost |
+| scout-1 | `#1f5fa8` | `#6fa8e8` |
+| scout-2 | `#0e6f68` | `#62c2bc` |
+| cargo-1 | `#735600` | `#d8c98c` |
+| rover-1 | `#a03c1c` | `#e09f84` |
+| relay-1 | `#3f4a56` | `#cdd3da` |
 
-### 3.2 Map and agent palette
+### 3.3 Map
 
-The map keeps these colours in both themes (`src/map/palette.ts`).
-
-| Element | Hex |
-|---|---|
-| road | `#29465B` |
-| open ground | `#122739` |
-| building | `#3D5D74`, brighter inside the mission frame |
-| rubble | `#A8703F` |
-| water | `#1B6F96` |
-
-Belief: marigold at low alpha. Smoke is grey, fire is orange, the limit for drones is coral.
-
-| Agent | Hex |
-|---|---|
-| scout-1 | `#7CCBFF` |
-| scout-2 | `#7FE3D2` |
-| cargo-1 | `#F6E27A` |
-| rover-1 | `#FFA88F` |
-| relay-1 | `#DCE7EE` |
-
-### 3.3 Light theme (projector)
-
-Same token names. Ground `#E8EEF2`, surface `#FFFFFF`, ink `#0C1C2A`, attention as text
-`#855200`. Agent names use darker versions of the map colours. The map stays dark. Toggled
-by a text link in the header, held in memory only.
+The map has one palette for each theme, both in `src/map/palette.ts`, and nothing on the map
+takes a colour from anywhere else. In the light theme the surrounding city is white and the
+mission area slate blue. In the dark theme the city is graphite and the mission area pale
+grey. In both, belief and unsettled reports are amber, fire is orange, confirmed survivors
+and the limit for drones are red, aided survivors are green, rubble is brown.
 
 ### 3.4 Banned colours
 
@@ -116,9 +111,8 @@ by a text link in the header, held in memory only.
   at saturation above 15%)
 - Any neon or high-saturation glow: cyan `#00FFFF` family, lime `#39FF14` family,
   hot pink, electric blue (HSL saturation above 85% with lightness 45 to 65%).
-  The two signal colours, marigold and coral, are the exception and are listed in the checker
 - Pure `#000000` backgrounds
-- Pure `#FFFFFF` text on dark
+- Pure `#FFFFFF` text on dark, except on the main button
 - No gradients in the interface (backgrounds, buttons, borders, charts). On the map, light
   falls on buildings and smoke has soft edges, because that is what they look like
 - No glow, bloom, or coloured shadows in the interface
@@ -140,7 +134,7 @@ by a text link in the header, held in memory only.
   encode data on the map — radio-range rings — are geometry, not decoration.
   Agent markers are not circles)
 - No decorative backgrounds: no grids, dots, noise, blobs, vignette
-- A 4 px marigold bar on the left marks the chosen row and the question to the commander.
+- A 4 px bar on the left marks the chosen row (blue) and the question to the commander (amber).
   Nothing else gets a coloured side
 - Line weights: 1 px for rules, 2 px for emphasis and active routes. Snap to
   the device pixel grid
@@ -217,7 +211,7 @@ are not centred by their nature. Left-align labels, right-align numbers.
 ### 5.10 Compare
 
 Two 3D maps side by side (flat maps with one click), each under the same six counters, and
-one chart of aid achieved below. SAMANVAY is marigold, the rival a dashed blue line. The text
+one chart of aid achieved below. SAMANVAY is a solid blue line, the rival a dashed grey one. The text
 says that one mission is an example and not evidence.
 
 ### 5.11 Walkthrough and scenario lab
@@ -250,7 +244,7 @@ on one `<canvas>`, which is used when WebGL 2 is missing.
   rotors, a cone for what a scout sees, a line down to the ground and the way they came
 - Buildings have their mapped outline and height. A part known to have fallen lowers and
   recolours them, and rubble is drawn as heaps
-- Survivors stand on tall beacons: marigold for a report, coral when confirmed, green when aided
+- Survivors stand on tall beacons: amber for a report, red when confirmed, green when aided
 - Fire flickers and smoke drifts, at about 20 frames a second. Both stop by themselves on a slow
   machine, and with reduced motion. They show the planner's smoke values and nothing more
 - Labels are names on solid blocks. Agents parked side by side alternate in height
@@ -292,7 +286,7 @@ agents. No emoji, no external icon images, no sprite sheets.
 ### 6.4 Layer toggles
 
 Text controls in the lower right corner of the map: Belief, Smoke, Forecast, Radio, Routes.
-On is shown by a raised fill and a marigold line below, not by icons.
+On is shown by a raised fill and a blue line below, not by icons.
 
 ### 6.5 Hover readout
 
@@ -321,7 +315,7 @@ charts (C7). All follow the dataviz discipline:
 
 | Spec says | This design uses instead |
 |---|---|
-| C4 colours POLICY purple | `policy` blue `#8DB8E0` |
+| C4 colours POLICY purple | `policy` slate `#3F5B7A` |
 | C2 "agent cards" | Five-row agent table |
 | Tailwind defaults, `rounded` utilities | Palette replaced, radius zeroed, shadow zeroed |
 | Framer Motion for dialog/log transitions | CSS only (section 9) |
