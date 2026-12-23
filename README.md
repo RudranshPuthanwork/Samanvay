@@ -12,7 +12,7 @@ Most planners give one answer. SAMANVAY asks a question first: is this decision 
 
 1. When something changes, it builds several plans and tries each one in the same 64 simulated futures.
 2. If one plan is credibly better or equal on every count, that is a **fact**. The system switches to it and explains why.
-3. If one plan helps more people but risks losing a robot, that is a **value** judgement. The system shows the trade and asks the commander. If nobody answers in 30 s, it takes the marked default.
+3. If one plan helps more people but risks losing a robot, that is a **value** judgement. The system shows the trade and asks the commander. If nobody answers in 45 s, it takes the marked default.
 
 ## What happens in a mission
 
