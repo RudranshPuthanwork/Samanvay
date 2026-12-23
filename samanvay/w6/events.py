@@ -25,6 +25,8 @@ def event_text(event_type: EventType, data: dict[str, Any]) -> str:
             return f"{agent} delivers a kit at {_cell(data)}"
         case EventType.AFTERSHOCK:
             return f"Aftershock felt near {_cell(data)}"
+        case EventType.FLOOD_RISE:
+            return "The river gauge reports that the water rose"
         case EventType.WEATHER_CHANGE:
             return f"Wind now {data['wind_mps']:.1f} m/s from {data['wind_deg']:.0f} degrees"
         case EventType.COMMS_LOSS:

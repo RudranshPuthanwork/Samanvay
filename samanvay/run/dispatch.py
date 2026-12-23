@@ -13,6 +13,7 @@ from samanvay.core.grid import Cell, Router
 from samanvay.core.messages import PlanUpload
 from samanvay.core.models import AgentState, Leg, TaskStatus, TaskType
 from samanvay.core.plans import AgentStart, Plan, RouteMode, Schedule
+from samanvay.core.registry import is_relay
 from samanvay.run.intake import FINISHED, Progress
 from samanvay.sim.simulator import Simulator
 from samanvay.w3.leases import LeaseManager, silence_limit_s
@@ -112,7 +113,7 @@ class Dispatcher:
         for aid, agent in self.belief.agents.items():
             if agent.status in OFF_DUTY or not agent.connected or aid in self.orders or aid in self.catching_up:
                 continue
-            if agent.type == "relay_drone":
+            if is_relay(agent.type):
                 continue
             out[aid] = self.start_of(agent)
         return out
@@ -216,6 +217,15 @@ class Dispatcher:
                 self.queues[aid].remove(tid)
                 self._reopen(tid)
                 released.append(tid)
+        return released
+
+    def release_queue(self, aid: str) -> list[str]:
+        """Free the work of a silent agent at once, whether or not it is still doing it."""
+        released = [t for t in self.queues[aid] if self.belief.tasks[t].status not in FINISHED]
+        for tid in released:
+            self.leases.release(tid)
+            self._reopen(tid)
+        self.queues[aid] = []
         return released
 
     def release_all(self, aid: str) -> list[str]:

@@ -1,6 +1,6 @@
-"""Inter-module schemas (Spec 5.3), version 2.2.
+"""Inter-module schemas (Spec 5.3), version 2.3.
 
-Changes from 2.0 are listed in ``docs/adr/0009-schema-2-2.md``. Every message that
+Changes are listed in ``docs/adr/0009-schema-2-2.md`` and ``docs/adr/0011-schema-2-3.md``. Every message that
 crosses a module, the WebSocket or the disk is one of these models.
 """
 
@@ -9,7 +9,7 @@ from typing import Annotated, Any, Final, Literal, Union
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
-SCHEMA_VERSION: Final[str] = "2.2.0"
+SCHEMA_VERSION: Final[str] = "2.3.0"
 
 
 # -----------------------------------------------------------------------------
@@ -39,6 +39,7 @@ class EventType(str, Enum):
     TASK_DONE = "TASK_DONE"
     BLOCKAGE = "BLOCKAGE"
     AGENT_LOST = "AGENT_LOST"
+    FLOOD_RISE = "FLOOD_RISE"
     DUPLICATE_WORK = "DUPLICATE_WORK"
     MISSION_STARTED = "MISSION_STARTED"
     MISSION_ENDED = "MISSION_ENDED"
@@ -119,8 +120,8 @@ class SurvivorManifest(BaseModel):
 
 class PlumeManifest(BaseModel):
     model_config = ConfigDict(frozen=True)
-    source_cell: tuple[int, int]
-    growth_cells_per_min: float = 0.6
+    source_cell: tuple[int, int] | None
+    strength: float = 1.0
     wind_deg: float = 225.0
     wind_mps: float = 4.0
 
@@ -388,6 +389,8 @@ class AgentTypeInfo(BaseModel):
     model_config = ConfigDict(frozen=True)
     agent_id: str
     type: str
+    name: str
+    symbol: Literal["scout", "cargo", "rover", "relay"]
     speed_mps: float
     endurance_min: float
     sensor: str
@@ -455,7 +458,14 @@ class SnapshotPayload(WorldView):
     schema_version: str = SCHEMA_VERSION
     scenario_id: str
     family: str
+    family_name: str
     seed: int
+    setup: dict[str, Any]  # What was changed in the Scenario Lab
+    centre: tuple[int, int]  # Epicentre, breach or fire: public from the start
+    fire: tuple[int, int] | None
+    planner: str
+    planner_name: str
+    rival: str | None = None
     zone: str
     zone_name: str
     zone_mapped: bool  # False for the practice grid, which is not a real place
@@ -478,6 +488,19 @@ class TickPayload(WorldView):
 class TickMessage(WSMessage):
     type: Literal["TICK"] = "TICK"
     payload: TickPayload
+
+
+class RivalPayload(WorldView):
+    """The same disaster handled by another planner, second by second."""
+
+    planner: str
+    planner_name: str
+    ended: bool = False
+
+
+class RivalMessage(WSMessage):
+    type: Literal["RIVAL"] = "RIVAL"
+    payload: RivalPayload
 
 
 class EventsMessage(WSMessage):
@@ -637,8 +660,10 @@ class SimControl(_Inbound):
     type: Literal["SIM_CONTROL"]
     action: Literal["play", "pause", "speed", "reset"]
     speed: float = Field(default=1.0, ge=1.0, le=20.0)
+    setup: dict[str, Any] | None = None  # Checked as a MissionSetup before it is used
+    rival: str | None = Field(default=None, max_length=10)
     seed: int = Field(default=42, ge=0, le=999_999)
-    family: Literal["F1"] = "F1"
+    family: Literal["F1", "F2", "F3", "F4"] = "F1"
     zone: Literal["vile_parle_west", "andheri", "bandra", "dharavi", "colaba", "practice"] = "vile_parle_west"
 
 

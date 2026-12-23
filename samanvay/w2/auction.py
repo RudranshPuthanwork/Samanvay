@@ -95,11 +95,11 @@ class Auctioneer:
         for priority in PriorityClass:
             batch = [t for t in open_list if t.priority_class == priority]
             if priority == PriorityClass.P3:
-                batch = self._shortlist(batch)
+                batch = self.shortlist(batch)
             self._run_class(batch, out, views, max_queue if priority == PriorityClass.P3 else 99)
         return out
 
-    def _shortlist(self, tasks: list[Task]) -> list[Task]:
+    def shortlist(self, tasks: list[Task]) -> list[Task]:
         """Search blocks worth bidding on now: most expected finds, near an agent."""
         searchers = [
             s.pos for s in self.starts.values() if "aerial_search" in STANDARD_AGENT_TYPES[s.type].capabilities

@@ -9,7 +9,6 @@ import math
 
 import numpy as np
 from numpy.typing import NDArray
-from scipy.ndimage import convolve, shift
 
 from samanvay.core.constants import (
     CELL_METERS,
@@ -26,13 +25,33 @@ from samanvay.core.constants import (
 
 FloatGrid = NDArray[np.float64]
 
-_KERNEL: FloatGrid = np.array([[0.5, 1.0, 0.5], [1.0, 0.0, 1.0], [0.5, 1.0, 0.5]]) / 6.0
-
 
 def wind_vector(wind_deg: float, wind_mps: float) -> tuple[float, float]:
     """Wind velocity in m/s along grid x (east) and grid y (south)."""
     bearing = math.radians(wind_deg)
     return -wind_mps * math.sin(bearing), wind_mps * math.cos(bearing)
+
+
+def _drift(field: FloatGrid, dy: float, dx: float) -> FloatGrid:
+    """Move a field by a fraction of a cell or more, with clean air coming in at the edges."""
+    margin = math.ceil(max(abs(dy), abs(dx))) + 1
+    wide = np.pad(field, margin)
+    top, left = math.floor(-dy), math.floor(-dx)
+    fy, fx = -dy - top, -dx - left
+    rows, cols = field.shape
+    y, x = margin + top, margin + left
+    upper = (1.0 - fx) * wide[y : y + rows, x : x + cols] + fx * wide[y : y + rows, x + 1 : x + cols + 1]
+    lower = (1.0 - fx) * wide[y + 1 : y + rows + 1, x : x + cols] + fx * wide[
+        y + 1 : y + rows + 1, x + 1 : x + cols + 1
+    ]
+    return np.asarray((1.0 - fy) * upper + fy * lower, dtype=np.float64)
+
+
+def _neighbours(field: FloatGrid) -> FloatGrid:
+    """Average of the eight cells around each cell; corners count half."""
+    wide = np.pad(field, 1)
+    across = 0.5 * (wide[:, :-2] + wide[:, 2:]) + wide[:, 1:-1]
+    return np.asarray((across[:-2] + across[2:] + wide[1:-1, :-2] + wide[1:-1, 2:]) / 6.0, dtype=np.float64)
 
 
 def advance_plume(
@@ -45,9 +64,8 @@ def advance_plume(
     """Advance the smoke by one 10 s update: drift with the wind, spread, thin out, emit."""
     vx, vy = wind_vector(wind_deg, wind_mps)
     cells = PLUME_DRIFT_FRACTION * PLUME_UPDATE_S / CELL_METERS
-    moved = shift(field, (vy * cells, vx * cells), order=1, mode="constant", cval=0.0)
-    spread = convolve(moved, _KERNEL, mode="constant", cval=0.0)
-    out = (1.0 - PLUME_DIFFUSION) * moved + PLUME_DIFFUSION * spread
+    moved = _drift(field, vy * cells, vx * cells)
+    out = (1.0 - PLUME_DIFFUSION) * moved + PLUME_DIFFUSION * _neighbours(moved)
     out *= 0.5 ** (PLUME_UPDATE_S / PLUME_HALF_LIFE_S)
     if source is not None:
         sx, sy = source
@@ -63,11 +81,12 @@ def forecast_plume(
     wind_deg: float,
     wind_mps: float,
     horizon_s: float,
+    strength: float = 1.0,
 ) -> list[FloatGrid]:
     """Smoke now and at every 10 s step up to ``horizon_s``, if the wind holds."""
     fields = [np.asarray(field, dtype=np.float64)]
     for _ in range(math.ceil(horizon_s / PLUME_UPDATE_S)):
-        fields.append(advance_plume(fields[-1], source, wind_deg, wind_mps))
+        fields.append(advance_plume(fields[-1], source, wind_deg, wind_mps, strength * PLUME_EMISSION))
     return fields
 
 

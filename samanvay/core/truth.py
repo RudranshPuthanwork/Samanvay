@@ -71,11 +71,12 @@ class TruthWorld:
     epicentre: tuple[int, int]
     intensity_field: NDArray[np.float64]
     collapsed_buildings: set[tuple[int, int]]
-    plume_source: tuple[int, int]
+    plume_source: tuple[int, int] | None
     wind_deg: float
     wind_mps: float
     survivors: dict[str, SurvivorTruth]
     agents: dict[str, AgentTruth]
     stochastic_events: list[ScheduledEventManifest]
     plume_grid: NDArray[np.float64] = field(default_factory=_grid)
+    plume_strength: float = 1.0
     t: float = 0.0

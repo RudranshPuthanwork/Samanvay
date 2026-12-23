@@ -6,13 +6,16 @@ operator does goes through a method here and is recorded, so a run can be replay
 """
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 
+from samanvay.core.belief import BeliefState
 from samanvay.core.constants import (
     FORESIGHT_EPOCH_S,
+    FORESIGHT_N_ROLLOUTS,
     PLUME_UPDATE_S,
     RELAY_REPLAN_S,
     SILENCE_RETURN_FACTOR,
@@ -39,7 +42,8 @@ from samanvay.core.models import (
     TaskType,
 )
 from samanvay.core.plans import CURRENT, AgentStart, Plan
-from samanvay.core.registry import STANDARD_AGENT_TYPES, is_air
+from samanvay.core.registry import STANDARD_AGENT_TYPES, is_air, is_relay
+from samanvay.core.setup import MissionSetup
 from samanvay.core.zones import PRACTICE
 from samanvay.run.dispatch import OFF_DUTY, Dispatcher
 from samanvay.run.intake import FINISHED, Intake, task_name
@@ -51,14 +55,18 @@ from samanvay.w2.schedule import build_schedule, relay_schedule
 from samanvay.w2.search import SECTOR_BOUNDS, expected_survivors, generate_search_tasks
 from samanvay.w3.queue import CommsQueue
 from samanvay.w3.relay import place_relay
-from samanvay.w4.foresight import run_foresight
+from samanvay.w4.foresight import Classifier, classify, run_foresight
 from samanvay.w5.escalation import EscalationManager, Resolution, default_option
 from samanvay.w5.shield import SafetyShield, Violation
 from samanvay.w6.events import event_text
 from samanvay.w6.templates import agent_name, explain, plan_name
 
-RELAY_ID = "relay-1"
 RELAY_WINDOW_S = 300.0
+PUBLIC_SOURCES = {
+    EventType.AFTERSHOCK: "seismograph",
+    EventType.FLOOD_RISE: "river gauge",
+    EventType.WEATHER_CHANGE: "weather station",
+}
 MIN_EPOCH_GAP_S = 5.0
 NOTICE_SILENCE_S = 5.0
 SHIELD_QUIET_S = 20.0  # The same limit on the same agent is logged once per episode
@@ -85,10 +93,21 @@ class StepResult:
 class Mission:
     """The mission brain and the simulated world it works against."""
 
-    def __init__(self, family: str = "F1", seed: int = 42, zone: str = PRACTICE) -> None:
+    planner = "S"  # Other planners, for comparison, are in ``run.baselines``
+    classifier: Classifier = staticmethod(classify)
+    # What happens to the work of a silent agent: its leases run down, it is released at
+    # once, or it is kept until the agent is given up.
+    silence_rule: Literal["leases", "release", "keep"] = "leases"
+    n_rollouts = FORESIGHT_N_ROLLOUTS
+
+    def __init__(
+        self, family: str = "F1", seed: int = 42, zone: str = PRACTICE, setup: MissionSetup | None = None
+    ) -> None:
         self.family, self.seed, self.zone = family, seed, zone
-        self.sim = Simulator.create(family, seed, zone)
+        self.setup = setup or MissionSetup()
+        self.sim = Simulator.create(family, seed, zone, self.setup)
         self.belief = self.sim.initial_belief()
+        self.relay_id = next((aid for aid, a in self.belief.agents.items() if is_relay(a.type)), None)
         self.phase: MissionPhaseName = "awaiting"
         self.objective = ""
         self.parsed: ParseResult | None = None
@@ -120,6 +139,8 @@ class Mission:
         self._origin_override: EventOrigin | None = None
         self._injected_faults: dict[str, EventOrigin] = {}
         self._result = StepResult()
+        # Called with every forecast. The evaluation uses it to look back at each decision.
+        self.observer: Callable[[BeliefState, list[Plan], Forecast], None] | None = None
 
     # ================================================================== operator
 
@@ -451,7 +472,7 @@ class Mission:
     def _public_events(self, report: TickReport) -> int | None:
         trigger = None
         for public in report.events:
-            source = "seismograph" if public.type == EventType.AFTERSHOCK else "weather station"
+            source = PUBLIC_SOURCES[public.type]
             trigger = self._emit(public.type, public.data, source, public.origin)
             self._settled = None
         return trigger
@@ -513,7 +534,7 @@ class Mission:
             if agent.status in OFF_DUTY:
                 continue
             silent = t - since
-            for tid in self.dispatch.expire_leases(aid):
+            for tid in self._released(aid, silent):
                 task = self.belief.tasks[tid]
                 facts = {
                     "template": "lease",
@@ -542,6 +563,13 @@ class Mission:
                     EventType.AGENT_LOST, {"agent_id": aid, "silent_s": silent}, "base", EventOrigin.SIMULATED
                 )
                 self.intake.triggers.append(event)
+
+    def _released(self, aid: str, silent: float) -> list[str]:
+        if self.silence_rule == "leases":
+            return self.dispatch.expire_leases(aid)
+        if self.silence_rule == "release" and silent >= NOTICE_SILENCE_S:
+            return self.dispatch.release_queue(aid)
+        return []
 
     def _rubble_in_the_way(self) -> bool:
         """Whether news about the ground affects an agent that drives."""
@@ -573,7 +601,7 @@ class Mission:
         standing = {
             aid: schedule
             for aid, schedule in self.dispatch.schedules.items()
-            if (aid == RELAY_ID or not self.belief.agents[aid].connected)
+            if (aid == self.relay_id or not self.belief.agents[aid].connected)
             and self.belief.agents[aid].status not in OFF_DUTY
         }
         return PlanBuilder(self.belief, self.dispatch.starts(), self._pins, standing)
@@ -631,8 +659,10 @@ class Mission:
         builder = self._builder()
         plans = builder.candidates(self._queues(builder), self.dispatch.modes, held)
         seed = self.seed * 100_003 + self._epoch
-        forecast = run_foresight(self.belief, plans, self.policy, self._epoch, seed)
+        forecast = run_foresight(self.belief, plans, self.policy, self._epoch, seed, self.n_rollouts, self.classifier)
         self.forecast = self._result.forecast = forecast
+        if self.observer is not None:
+            self.observer(self.belief, plans, forecast)
         by_id = {p.id: p for p in plans}
         repair = by_id.get("P-repair", plans[0])
         kind = forecast.classification
@@ -821,21 +851,28 @@ class Mission:
     def _relay(self) -> None:
         """Keep the relay where it connects the most agents over the next five minutes."""
         t = self.belief.t
-        relay = self.belief.agents.get(RELAY_ID)
-        wanted = self.spec is not None and any(c.type == "comms" for c in self.spec.constraints)
-        if not wanted or relay is None or t < self._relay_due or relay.status in OFF_DUTY:
+        relay_id = self.relay_id
+        if relay_id is None:
             return
-        if not relay.connected or RELAY_ID in self.dispatch.orders:
+        relay = self.belief.agents[relay_id]
+        wanted = self.spec is not None and any(c.type == "comms" for c in self.spec.constraints)
+        if not wanted or t < self._relay_due or relay.status in OFF_DUTY:
+            return
+        if not relay.connected or relay_id in self.dispatch.orders:
             return
         self._relay_due = t + RELAY_REPLAN_S
         view = MapView(self.belief, "standard")
-        others = {aid: a for aid, a in self.belief.agents.items() if aid != RELAY_ID and a.status not in OFF_DUTY}
+        others = {aid: a for aid, a in self.belief.agents.items() if aid != relay_id and a.status not in OFF_DUTY}
         moments = np.arange(0.0, RELAY_WINDOW_S + 1.0, 30.0)
         positions = {aid: np.array([self.dispatch.predicted(aid, t + m) for m in moments]) for aid in others}
         found = place_relay(
-            positions, {aid: a.type for aid, a in others.items()}, relay.pos, view.router(relay.type).passable
+            positions,
+            {aid: a.type for aid, a in others.items()},
+            relay.pos,
+            view.router(relay.type).passable,
+            relay.type,
         )
-        start = AgentStart(RELAY_ID, relay.type, relay.pos, relay.battery, 0, t)
+        start = AgentStart(relay_id, relay.type, relay.pos, relay.battery, 0, t)
         low = relay.battery < 0.6 and max(abs(relay.pos[0] - 2), abs(relay.pos[1] - 2)) <= 1
         reserve = reserve_at(relay.type, relay.pos, 0, self.belief.wind_deg, self.belief.wind_mps)
         if found is None or low or relay.battery < reserve + 0.05:
@@ -844,7 +881,7 @@ class Mission:
         schedule = relay_schedule(start, post, view)
         if schedule is None:
             return
-        self.dispatch.send(RELAY_ID, schedule, view.router(relay.type))
+        self.dispatch.send(relay_id, schedule, view.router(relay.type))
         if post != self._relay_post:
             self._relay_post = post
             self._decide(
@@ -852,12 +889,12 @@ class Mission:
                 DecisionClassification.FACT,
                 {
                     "template": "relay",
-                    "agent": agent_name(RELAY_ID),
+                    "agent": agent_name(relay_id),
                     "cell": f"{post[0]}, {post[1]}",
                     "coverage": round(coverage, 4),
                     "window_s": RELAY_WINDOW_S,
                 },
-                agents=[RELAY_ID],
+                agents=[relay_id],
                 cells=[post],
             )
 
@@ -880,7 +917,9 @@ class Mission:
         if fresh or t % PLUME_UPDATE_S == 0:
             # Give the planner one chance to route around the problem, or to release a held agent.
             self._repair(None)
-            if any(v.agent_id == RELAY_ID for v in found) or self.dispatch.commitments[RELAY_ID].hold:
+            if self.relay_id is not None and (
+                any(v.agent_id == self.relay_id for v in found) or self.dispatch.commitments[self.relay_id].hold
+            ):
                 self._relay_due = t
                 self._relay()
         still = {v.agent_id: v for v in self._violations()}

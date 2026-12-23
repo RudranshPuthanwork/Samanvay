@@ -5,7 +5,7 @@ Enables dropping in new agent types and task types without modifying core planne
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Literal, Protocol
 
 from samanvay.core.models import AgentState, Event
 
@@ -28,6 +28,9 @@ class AgentTypeSpec:
     radio_range_m: float
     payload_capacity: int
     sensor: SensorModel | None  # Sensor model if equipped
+    low_pass_sensor: SensorModel | None = None  # Flying low: sees less ground, more reliably
+    name: str = ""  # What people call it
+    symbol: Literal["scout", "cargo", "rover", "relay"] = "rover"  # Map symbol
 
 
 @dataclass(frozen=True)

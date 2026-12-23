@@ -22,7 +22,12 @@ class SmokeOutlook:
 
     def __init__(self, belief: BeliefState) -> None:
         self.fields = forecast_plume(
-            belief.known_plume, belief.plume_source, belief.wind_deg, belief.wind_mps, ROUTE_HORIZON_S
+            belief.known_plume,
+            belief.plume_source,
+            belief.wind_deg,
+            belief.wind_mps,
+            ROUTE_HORIZON_S,
+            belief.plume_strength,
         )
         self.worst: FloatGrid = np.max(np.stack(self.fields), axis=0)
 

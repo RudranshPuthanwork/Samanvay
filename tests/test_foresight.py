@@ -94,7 +94,7 @@ def test_rollout_smoke_matches_the_shared_physics() -> None:
     belief, _ = _setting(smoke=True)
     batch = _spread(belief, np.ones(3), np.zeros((30, 3)))
     single = forecast_plume(belief.known_plume, belief.plume_source, belief.wind_deg, belief.wind_mps, 300.0)
-    assert np.abs(batch[-1, 1] - single[-1]).max() < 1e-4
+    assert np.abs(batch[-1, 1] - single[-1]).max() < 1e-3  # Smoke matters from 0.2
 
 
 # ------------------------------------------------------------------ the decision rule

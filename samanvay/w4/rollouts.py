@@ -47,10 +47,11 @@ from samanvay.core.energy import drain_rate, reserve_at
 from samanvay.core.models import PriorityClass, Task, TaskType
 from samanvay.core.plans import Plan
 from samanvay.core.plume import smoke_loss_rate
-from samanvay.core.registry import STANDARD_AGENT_TYPES, is_air, sensor_for
+from samanvay.core.registry import STANDARD_AGENT_TYPES, is_air, search_sensor
 
 Floats = NDArray[np.float64]
 OPEN_STATUSES = ("pending", "assigned", "executing")
+TRACE_OF_SMOKE = 1e-4  # Thinner smoke than this changes nothing an agent does
 _URGENCIES = tuple(TRIAGE_WEIGHTS)
 _WEIGHT = np.array([TRIAGE_WEIGHTS[u] for u in _URGENCIES])
 _TAU = np.array([TRIAGE_TAU_S[u] for u in _URGENCIES])
@@ -108,33 +109,67 @@ def _spread(belief: BeliefState, growth: Floats, turn: Floats) -> NDArray[np.flo
     bearing = np.radians(belief.wind_deg + turn)
     shift_x, shift_y = -reach * np.sin(bearing), reach * np.cos(bearing)
     pad = math.ceil(reach) + 2
-    rows = np.arange(GRID_HEIGHT)[None, :] + pad
-    cols = np.arange(GRID_WIDTH)[None, :] + pad
-    emission = PLUME_EMISSION * (0.5 + belief.wind_mps / 8.0) * growth.astype(np.float32)[:, None, None]
+    strength = belief.plume_strength * PLUME_EMISSION * (0.5 + belief.wind_mps / 8.0)
+    emission = strength * growth.astype(np.float32)[:, None, None]
     who = np.arange(n)[:, None, None]
     padded = np.zeros((n, GRID_HEIGHT + 2 * pad, GRID_WIDTH + 2 * pad), dtype=np.float32)
+    out[1:] = 0.0
     for k in range(steps):
+        # Only the part of the map that has smoke, or could have some after this step.
+        box = _smoky_part(out[k], belief.plume_source, pad)
+        if box is None:
+            continue
+        top, bottom, left, right = box
         padded[:, pad:-pad, pad:-pad] = out[k]
+        rows = np.arange(top - 1, bottom + 1)[None, :] + pad
+        cols = np.arange(left - 1, right + 1)[None, :] + pad
         # Bilinear upwind lookup, one offset per rollout.
         y0, x0 = np.floor(-shift_y[k]).astype(int), np.floor(-shift_x[k]).astype(int)
         fy = (-shift_y[k] - y0).astype(np.float32)[:, None, None]
         fx = (-shift_x[k] - x0).astype(np.float32)[:, None, None]
-        r, c = (rows + y0[:, None])[:, :, None], (cols + x0[:, None])[:, None, :]
-        moved = (1 - fy) * ((1 - fx) * padded[who, r, c] + fx * padded[who, r, c + 1])
-        moved += fy * ((1 - fx) * padded[who, r + 1, c] + fx * padded[who, r + 1, c + 1])
-        ring = np.zeros((n, GRID_HEIGHT + 2, GRID_WIDTH + 2), dtype=np.float32)
-        ring[:, 1:-1, 1:-1] = moved
+        near = np.concatenate([rows + y0[:, None], (rows + y0[:, None])[:, -1:] + 1], axis=1)[:, :, None]
+        beside = np.concatenate([cols + x0[:, None], (cols + x0[:, None])[:, -1:] + 1], axis=1)[:, None, :]
+        found = padded[who, near, beside]
+        across_x = (1 - fx) * found[:, :, :-1] + fx * found[:, :, 1:]
+        ring = (1 - fy) * across_x[:, :-1] + fy * across_x[:, 1:]
+        if top == 0:
+            ring[:, 0] = 0.0
+        if bottom == GRID_HEIGHT:
+            ring[:, -1] = 0.0
+        if left == 0:
+            ring[:, :, 0] = 0.0
+        if right == GRID_WIDTH:
+            ring[:, :, -1] = 0.0
         # Neighbour average with weights 1 (sides) and 0.5 (corners).
-        across = 0.5 * ring[:, :, :-2] + ring[:, :, 1:-1] + 0.5 * ring[:, :, 2:]
+        across = 0.5 * (ring[:, :, :-2] + ring[:, :, 2:]) + ring[:, :, 1:-1]
         level = ring[:, 1:-1, :-2] + ring[:, 1:-1, 2:]
         spread = (across[:, :-2] + across[:, 2:] + level) / 6.0
-        field = ((1.0 - PLUME_DIFFUSION) * moved + PLUME_DIFFUSION * spread) * fade
+        field = ((1.0 - PLUME_DIFFUSION) * ring[:, 1:-1, 1:-1] + PLUME_DIFFUSION * spread) * fade
         if belief.plume_source is not None:
-            sx, sy = belief.plume_source
+            sx, sy = belief.plume_source[0] - left, belief.plume_source[1] - top
             field[:, max(0, sy - 2) : sy + 3, max(0, sx - 2) : sx + 3] += 0.2 * emission
             field[:, max(0, sy - 1) : sy + 2, max(0, sx - 1) : sx + 2] += 0.4 * emission
-        out[k + 1] = np.clip(field, 0.0, 1.0)
+        field[field < TRACE_OF_SMOKE] = 0.0
+        out[k + 1, :, top:bottom, left:right] = np.minimum(field, 1.0)
     return out
+
+
+def _smoky_part(
+    smoke: NDArray[np.float32], source: tuple[int, int] | None, margin: int
+) -> tuple[int, int, int, int] | None:
+    """Rows and columns the smoke can reach in one step, over all rollouts."""
+    seen = smoke.max(axis=0) > 0.0
+    if source is not None:
+        seen[max(0, source[1] - 2) : source[1] + 3, max(0, source[0] - 2) : source[0] + 3] = True
+    ys, xs = np.flatnonzero(seen.any(axis=1)), np.flatnonzero(seen.any(axis=0))
+    if ys.size == 0:
+        return None
+    return (
+        max(0, int(ys[0]) - margin),
+        min(GRID_HEIGHT, int(ys[-1]) + 1 + margin),
+        max(0, int(xs[0]) - margin),
+        min(GRID_WIDTH, int(xs[-1]) + 1 + margin),
+    )
 
 
 def _finds(task: Task, belief: BeliefState, futures: Futures) -> tuple[Floats, float]:
@@ -142,9 +177,7 @@ def _finds(task: Task, belief: BeliefState, futures: Futures) -> tuple[Floats, f
     n = futures.n
     counts = np.zeros((n, len(_URGENCIES)))
     if task.type == TaskType.SEARCH:
-        scout = next(t for t, s in STANDARD_AGENT_TYPES.items() if "aerial_search" in s.capabilities)
-        sensor = sensor_for(scout, task.low_pass)
-        assert sensor is not None
+        sensor = search_sensor((a.type for a in belief.agents.values()), task.low_pass)
         index = np.array([y * GRID_WIDTH + x for x, y in task.cells])
         prior = belief.search_prior.ravel()[index]
         found = (futures.present[:, index] < prior) & (futures.noticed[:, index] < sensor.p_detect)

@@ -74,7 +74,6 @@ def test_random_events_are_drawn_up_front() -> None:
     }
 
 
-@pytest.mark.parametrize("family", ["F2", "F3", "F4"])
-def test_unbuilt_families_are_refused(family: str) -> None:
-    with pytest.raises(ValueError, match="not built yet"):
-        generate_scenario(family, 1)
+def test_an_unknown_family_is_refused() -> None:
+    with pytest.raises(ValueError, match="no scenario family"):
+        generate_scenario("F9", 1)

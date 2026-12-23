@@ -1,0 +1,2 @@
+# Only for the comparison planner B3 (samanvay evaluate). The product does not need it.
+ortools==9.15.6755

@@ -88,3 +88,15 @@ def test_a_relay_extends_the_mesh_over_two_hops() -> None:
     assert alone == set()
     assert bridged == {"scout", "relay"}
     assert ("base", "scout") not in edges
+
+
+def test_the_drift_and_the_spread_match_scipy() -> None:
+    from scipy.ndimage import convolve, shift
+
+    from samanvay.core.plume import _drift, _neighbours
+
+    field = np.random.default_rng(1).random((GRID_HEIGHT, GRID_WIDTH))
+    kernel = np.array([[0.5, 1.0, 0.5], [1.0, 0.0, 1.0], [0.5, 1.0, 0.5]]) / 6.0
+    assert np.allclose(_neighbours(field), convolve(field, kernel, mode="constant"))
+    for dy, dx in ((0.4, -1.3), (-2.0, 0.0), (0.0, 0.7)):
+        assert np.allclose(_drift(field, dy, dx), shift(field, (dy, dx), order=1, mode="grid-constant"))

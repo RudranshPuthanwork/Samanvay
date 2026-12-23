@@ -16,7 +16,7 @@ from samanvay.core.constants import (
     VERIFY_DELIVER_DELAY_S,
 )
 from samanvay.core.models import Task, TaskType
-from samanvay.core.registry import STANDARD_AGENT_TYPES, sensor_for
+from samanvay.core.registry import search_sensor
 
 
 def compute_survivor_value(urgency: str, p_real: float, completion_time_s: float) -> float:
@@ -33,9 +33,7 @@ def expected_value(p_real: float, completion_time_s: float) -> float:
 
 def search_mass(task: Task, belief: BeliefState) -> float:
     """Expected number of survivors a sweep of this sub-sector would detect."""
-    scout = next(t for t, spec in STANDARD_AGENT_TYPES.items() if "aerial_search" in spec.capabilities)
-    sensor = sensor_for(scout, task.low_pass)
-    assert sensor is not None
+    sensor = search_sensor((a.type for a in belief.agents.values()), task.low_pass)
     return sensor.p_detect * sum(float(belief.search_prior[y, x]) for x, y in task.cells)
 
 

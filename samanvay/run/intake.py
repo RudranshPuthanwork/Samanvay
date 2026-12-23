@@ -88,7 +88,7 @@ class Intake:
             assert sensor is not None
             belief.update_bayesian_cell(x, y, False, sensor.p_detect, sensor.p_false_alarm)
         for x, y, kind in data["terrain"]:
-            if belief.set_terrain((x, y), kind) and kind == "rubble":
+            if belief.set_terrain((x, y), kind) and kind in ("rubble", "water"):
                 self.new_rubble.add((x, y))
         self.progress[message.sender] = Progress(
             data["plan_version"], data["leg_index"], data["route"], data["dwelling"], data["going_home"]
@@ -221,7 +221,7 @@ class Intake:
 
     def _blockage(self, message: AgentMessage) -> None:
         cell = tuple(message.data["cell"])
-        self.belief.set_terrain(cell, "rubble")
+        self.belief.set_terrain(cell, message.data["kind"])
         self.new_rubble.add(cell)
         self.triggers.append(self._emit(EventType.BLOCKAGE, {"agent_id": message.sender, "cell": cell}, message.sender))
 

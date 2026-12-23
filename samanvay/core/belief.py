@@ -63,6 +63,7 @@ class BeliefState:
 
     known_plume: FloatGrid = field(default_factory=_zeros)
     plume_source: tuple[int, int] | None = None
+    plume_strength: float = 1.0  # Emission relative to a burning block
     wind_deg: float = 225.0
     wind_mps: float = 0.0
 

@@ -23,6 +23,7 @@ from samanvay.core.crypto import (
     verify_text,
 )
 from samanvay.core.models import SCHEMA_VERSION, DecisionRecord, EventOrigin, EventType, PolicyConfig
+from samanvay.core.setup import MissionSetup
 from samanvay.run.mission import Mission, RequestError
 
 __all__ = ["LogCheck", "RunLogError", "compute_decision_hash", "read_log", "replay", "verify", "write_log"]
@@ -39,6 +40,7 @@ def _lines(mission: Mission) -> list[dict[str, Any]]:
         "family": mission.family,
         "seed": mission.seed,
         "zone": mission.zone,
+        "setup": mission.setup.model_dump(mode="json"),
         "scenario_id": mission.sim.scenario_id,
     }
     return [
@@ -166,7 +168,7 @@ def replay(path: Path) -> tuple[bool, str]:
     header = lines[0]
     if header.get("schema_version") != SCHEMA_VERSION:
         raise RunLogError(f"This log uses schema {header.get('schema_version')}, this version reads {SCHEMA_VERSION}")
-    mission = Mission(header["family"], header["seed"], header["zone"])
+    mission = Mission(header["family"], header["seed"], header["zone"], MissionSetup(**header["setup"]))
     inputs = [line for line in lines if line["type"] == "input"]
     end_t = float(footer["end_t"])
     while True:

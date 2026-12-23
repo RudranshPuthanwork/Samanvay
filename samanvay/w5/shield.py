@@ -59,7 +59,12 @@ class SafetyShield:
         self._belief = belief
         self._lookahead = lookahead_s
         self._fields = forecast_plume(
-            belief.known_plume, belief.plume_source, belief.wind_deg, belief.wind_mps, lookahead_s
+            belief.known_plume,
+            belief.plume_source,
+            belief.wind_deg,
+            belief.wind_mps,
+            lookahead_s,
+            belief.plume_strength,
         )
         self._danger: FloatGrid = np.maximum(self._fields[0], self._fields[-1])
 

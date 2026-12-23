@@ -29,6 +29,7 @@ from samanvay.core.constants import (
     DISMISS_THRESHOLD,
     GRID_HEIGHT,
     GRID_WIDTH,
+    PLUME_EMISSION,
     PLUME_NO_FLY_THRESHOLD,
     PLUME_UPDATE_S,
     RELOAD_S,
@@ -48,6 +49,7 @@ from samanvay.core.models import AgentState, EventOrigin, EventType, Leg, Payloa
 from samanvay.core.plume import advance_plume, smoke_loss_rate
 from samanvay.core.radio import compute_radio_mesh
 from samanvay.core.registry import STANDARD_AGENT_TYPES, is_air, sensor_for
+from samanvay.core.setup import MissionSetup, Stress
 from samanvay.core.truth import AgentTruth, SurvivorTruth, TruthWorld
 from samanvay.core.zones import PRACTICE
 from samanvay.sim.scenario_generator import aftershock_cells, generate_scenario
@@ -88,8 +90,9 @@ def _near_base(agent: AgentTruth) -> bool:
 class Simulator:
     """Ground truth and physics, advanced in fixed one-second ticks."""
 
-    def __init__(self, manifest: ScenarioManifest, truth: TruthWorld) -> None:
+    def __init__(self, manifest: ScenarioManifest, truth: TruthWorld, stress: Stress | None = None) -> None:
         self._manifest = manifest
+        self._stress = stress or Stress()
         self._truth = truth
         self._t = 0.0
         self._ended = False
@@ -113,8 +116,11 @@ class Simulator:
         self._pending_public: list[PublicEvent] = []
 
     @classmethod
-    def create(cls, family: str = "F1", seed: int = 42, zone: str = PRACTICE) -> "Simulator":
-        return cls(*generate_scenario(family, seed, zone=zone))
+    def create(
+        cls, family: str = "F1", seed: int = 42, zone: str = PRACTICE, setup: MissionSetup | None = None
+    ) -> "Simulator":
+        setup = setup or MissionSetup()
+        return cls(*generate_scenario(family, seed, zone=zone, setup=setup), setup.stress)
 
     # ------------------------------------------------------------------ public facts
 
@@ -139,6 +145,7 @@ class Simulator:
                 self._truth.base_terrain, quake.epicentre_cell, quake.intensity_decay_cells
             ),
             plume_source=self._truth.plume_source,
+            plume_strength=self._truth.plume_strength,
             wind_deg=self._truth.wind_deg,
             wind_mps=self._truth.wind_mps,
         )
@@ -259,6 +266,11 @@ class Simulator:
                     self._truth.realized_terrain[y][x] = "rubble"
             # The tremor is felt by everyone. What it broke has to be seen by an agent.
             public = {"cell": tuple(params.get("cell") or cells[0])}
+        elif event_type == EventType.FLOOD_RISE:
+            for x, y in params["cells"]:
+                if self._truth.realized_terrain[y][x] in ("road", "open"):
+                    self._truth.realized_terrain[y][x] = "water"
+            public = {}  # The gauge says that the water rose. Where it went has to be seen.
         elif event_type == EventType.WEATHER_CHANGE:
             self._truth.wind_deg = float(params.get("wind_deg", self._truth.wind_deg)) % 360.0
             self._truth.wind_mps = float(params.get("wind_mps", self._truth.wind_mps))
@@ -279,11 +291,22 @@ class Simulator:
         if public is not None:
             self._pending_public.append(PublicEvent(event_type, origin, public))
 
+    @property
+    def _wind_mps(self) -> float:
+        """The wind that acts. Under stress it differs from the wind that is reported."""
+        return self._truth.wind_mps * self._stress.wind
+
     def _advance_smoke(self) -> FloatGrid:
         truth = self._truth
         step = float(self._wind_steps[int(self._t / PLUME_UPDATE_S) % self._wind_steps.size])
         truth.wind_deg = (truth.wind_deg + WIND_WALK_DEG_PER_SQRT_MIN * math.sqrt(PLUME_UPDATE_S / 60.0) * step) % 360.0
-        truth.plume_grid = advance_plume(truth.plume_grid, truth.plume_source, truth.wind_deg, truth.wind_mps)
+        truth.plume_grid = advance_plume(
+            truth.plume_grid,
+            truth.plume_source,
+            truth.wind_deg,
+            self._wind_mps,
+            truth.plume_strength * PLUME_EMISSION,
+        )
         return truth.plume_grid.copy()
 
     def _radio(self) -> tuple[set[str], list[tuple[str, str]]]:
@@ -374,7 +397,7 @@ class Simulator:
                 agent.kits = STANDARD_AGENT_TYPES[agent.type_id].payload_capacity
         else:
             agent.base_time = 0.0
-            rate = drain_rate(agent.type_id, agent.kits, headwind, moving=moved > 0.0)
+            rate = drain_rate(agent.type_id, agent.kits, headwind, moving=moved > 0.0) * self._stress.drain
             agent.battery = max(0.0, agent.battery - rate * SIM_DT_S)
             if air:
                 hazard = float(self._truth.plume_grid[agent.cell[1], agent.cell[0]])
@@ -443,7 +466,7 @@ class Simulator:
                     continue
             dx, dy = target[0] - agent.pos[0], target[1] - agent.pos[1]
             distance = math.hypot(dx, dy)
-            speed, headwind = ground_speed(agent.type_id, dx, dy, self._truth.wind_deg, self._truth.wind_mps)
+            speed, headwind = ground_speed(agent.type_id, dx, dy, self._truth.wind_deg, self._wind_mps)
             reach = speed * time_left / CELL_METERS
             if distance <= reach:
                 agent.pos = (float(target[0]), float(target[1]))
@@ -483,24 +506,26 @@ class Simulator:
         ys, xs = np.nonzero(self._truth.plume_grid < SMOKE_RISK_ONSET)
         nearest = int(np.argmin(np.hypot(xs - agent.pos[0], ys - agent.pos[1])))
         dx, dy = xs[nearest] - agent.pos[0], ys[nearest] - agent.pos[1]
-        speed, _ = ground_speed(agent.type_id, dx, dy, self._truth.wind_deg, self._truth.wind_mps)
+        speed, _ = ground_speed(agent.type_id, dx, dy, self._truth.wind_deg, self._wind_mps)
         share = min(1.0, speed * SIM_DT_S / CELL_METERS / math.hypot(dx, dy))
         agent.pos = (agent.pos[0] + dx * share, agent.pos[1] + dy * share)
         agent.dwelling = False
         return share * math.hypot(dx, dy)
 
     def _blocked(self, agent: AgentTruth, leg: Leg, cell: Cell) -> None:
-        """A rover met rubble: tell the base and look for another way with what it knows."""
+        """A ground agent met rubble or water: tell the base and look for another way with what it knows."""
         assert agent.plan is not None
-        seen = [c for c, kind in self._reported[agent.id].items() if kind == "rubble"]
-        self._reported[agent.id][cell] = self._truth.realized_terrain[cell[1]][cell[0]]
+        traversable = STANDARD_AGENT_TYPES[agent.type_id].traversable
+        seen = [c for c, known in self._reported[agent.id].items() if known not in traversable]
+        kind = self._truth.realized_terrain[cell[1]][cell[0]]
+        self._reported[agent.id][cell] = kind
         passable = agent.plan.router.passable.copy()
         for x, y in [*seen, cell]:
             passable[y, x] = False
         router = Router(passable)
         goal = leg.waypoints[-1]
         detour = router.path(agent.cell, goal)
-        self._send(agent, "BLOCKAGE", {"cell": cell, "task_id": leg.task_id, "detour": bool(detour)})
+        self._send(agent, "BLOCKAGE", {"cell": cell, "kind": kind, "task_id": leg.task_id, "detour": bool(detour)})
         legs = list(agent.plan.legs)
         if detour:
             legs[agent.leg_index] = leg.model_copy(update={"waypoints": detour})
@@ -543,7 +568,7 @@ class Simulator:
         survivor = self._survivor_at(cell)
         if survivor is None or survivor.aided:
             return bool(draw < p_false_alarm)
-        seen = bool(draw < p_detect)
+        seen = bool(draw < p_detect * self._stress.detection)
         if seen and not survivor.discovered:
             survivor.discovered = True
             survivor.t_discovered = self._t

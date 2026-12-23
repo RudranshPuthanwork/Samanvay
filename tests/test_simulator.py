@@ -133,7 +133,7 @@ def test_a_rover_stops_at_rubble_and_finds_another_way() -> None:
     sim.send_plan("rover-1", _plan(Leg(task_id="x", kind="GOTO", waypoints=route)))
     messages = _run(sim, 150)
     blocked = [m for m in messages if m.type == "BLOCKAGE"]
-    assert blocked and blocked[0].data == {"cell": (8, 8), "task_id": "x", "detour": True}
+    assert blocked and blocked[0].data == {"cell": (8, 8), "kind": "rubble", "task_id": "x", "detour": True}
     assert sim._truth.agents["rover-1"].cell == (8, 9)
 
 

@@ -17,5 +17,5 @@ strict = true
 packages = ["samanvay"]
 
 [[tool.mypy.overrides]]
-module = ["scipy.*", "shapely.*", "pyproj.*"]
+module = ["ortools.*", "scipy.*", "shapely.*", "pyproj.*"]
 ignore_missing_imports = true

@@ -5,6 +5,7 @@ it. If plans trade expected aid against risk to an agent, no amount of computing
 it, and the question goes to the commander, either through a standing policy or a dialog.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -29,6 +30,8 @@ from samanvay.core.plans import Plan
 from samanvay.w4.rollouts import Futures, simulate
 
 Floats = NDArray[np.float64]
+CONFIDENCE_THRESHOLD = 0.5  # Of the comparison rule E-thr
+BALANCED_RATE = 0.02  # Expected aid given up per point of agent-loss risk, for E-util
 
 
 @dataclass(frozen=True)
@@ -124,6 +127,46 @@ def classify(cmp: Comparison, policy: PolicyConfig) -> Verdict:
     return Verdict(DecisionClassification.FACT, 0, front, at_risk, "no_credible_gain")
 
 
+def _distinct(cmp: Comparison) -> list[int]:
+    """Plans that differ in at least one future; the least disruptive stands for its twins."""
+    plans = range(cmp.raw.shape[1])
+    return [i for i in plans if not any(cmp.same(i, j) for j in range(i))]
+
+
+def classify_by_confidence(cmp: Comparison, policy: PolicyConfig) -> Verdict:
+    """Comparison rule E-thr: one confidence, the lowest of three scores, against a threshold."""
+    aid, loss, p1 = cmp.raw.mean(axis=2)
+    choices = _distinct(cmp)
+    share = aid / max(float(aid.max()), 1e-9)
+    confidence = np.minimum(np.minimum(share, 1.0 - loss), 1.0 - p1)
+    pick = max(choices, key=lambda i: (round(float(confidence[i]), 6), -i))
+    at_risk = float(p1.min()) > policy.p1_fail_floor
+    if len(choices) > 1 and confidence[pick] < CONFIDENCE_THRESHOLD:
+        return Verdict(DecisionClassification.VALUE, None, choices, at_risk, "low_confidence")
+    return Verdict(DecisionClassification.FACT, pick, [pick], at_risk, "confident")
+
+
+def classify_by_utility(cmp: Comparison, policy: PolicyConfig) -> Verdict:
+    """Comparison rule E-util: one weighted score; ask when its margin is within the noise."""
+    aid, loss, p1 = cmp.raw.mean(axis=2)
+    choices = _distinct(cmp)
+    at_risk = float(p1.min()) > policy.p1_fail_floor
+    score = aid - BALANCED_RATE * 100.0 * loss
+    ranked = sorted(choices, key=lambda i: (-round(float(score[i]), 6), i))
+    if len(ranked) > 1:
+        a, b = ranked[:2]
+        spread = (cmp.resampled[0, a] - cmp.resampled[0, b]) - BALANCED_RATE * 100.0 * (
+            cmp.resampled[1, a] - cmp.resampled[1, b]
+        )
+        low, high = np.percentile(spread, [2.5, 97.5])
+        if score[a] - score[b] < high - low:
+            return Verdict(DecisionClassification.VALUE, None, ranked, at_risk, "small_margin")
+    return Verdict(DecisionClassification.FACT, ranked[0], [ranked[0]], at_risk, "clear_margin")
+
+
+Classifier = Callable[[Comparison, PolicyConfig], Verdict]
+
+
 def run_foresight(
     belief: BeliefState,
     plans: list[Plan],
@@ -131,12 +174,13 @@ def run_foresight(
     epoch: int,
     seed: int,
     n_rollouts: int = FORESIGHT_N_ROLLOUTS,
+    classifier: Classifier = classify,
 ) -> Forecast:
     """Forecast every candidate and classify the decision. ``plans[0]`` is the current plan."""
     futures = Futures(belief, list(belief.agents), seed, n_rollouts)
     out = simulate(belief, plans, futures)
     cmp = Comparison(out.aid, out.lost, out.p1_failed, seed)
-    verdict = classify(cmp, policy)
+    verdict = classifier(cmp, policy)
     # First moment at which fewer than half of the futures can still complete every rescue.
     middle = np.sort(out.failure_t, axis=1)[:, n_rollouts // 2]
     candidates = [
