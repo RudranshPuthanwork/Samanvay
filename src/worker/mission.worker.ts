@@ -115,4 +115,7 @@ boot()
     post({ kind: "ready" });
     tellAll(started.opening());
   })
-  .catch((error: Error) => post({ kind: "failure", text: error.message }));
+  .catch((error: Error) => {
+    // Python errors come with a long trace. The last line says what happened.
+    post({ kind: "failure", text: error.message.trim().split("\n").at(-1) ?? "unknown cause" });
+  });

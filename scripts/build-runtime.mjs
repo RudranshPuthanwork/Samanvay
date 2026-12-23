@@ -33,7 +33,7 @@ const WHEELS = [
   "typing-inspection",
 ];
 // The planner uses one shortest-path routine of SciPy. These are the parts that routine imports.
-const SCIPY = /^scipy\/(_lib|linalg|sparse)\/|^scipy\/[^/]+$|^scipy-.*\/(LICENSE|METADATA)/;
+const SCIPY = /^scipy\.libs\/|^scipy\/(_lib|linalg|sparse)\/|^scipy\/[^/]+$|^scipy-.*\/(LICENSE|METADATA)/;
 const NOT_NEEDED = /(^|\/)(tests?|__pycache__)\/|\.(pyi|h|c|a|lib|pxd|pyx|txt|f90|f|src|npz|build)$/;
 const LICENCE = /licen[cs]e|copying|metadata/i;
 

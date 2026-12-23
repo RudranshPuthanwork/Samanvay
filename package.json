@@ -16,7 +16,7 @@
     "build": "npm run check:design && tsc --noEmit && vite build",
     "preview": "vite preview",
     "runtime": "node scripts/build-runtime.mjs",
-    "build:site": "npm run runtime && npm run build",
+    "build:site": "npm run runtime && npm run check:design && tsc --noEmit && vite build --mode site",
     "site": "node scripts/serve-site.mjs"
   },
   "dependencies": {
