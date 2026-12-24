@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Cell, ClientMessage, MapAction, MissionPlan, Preview } from "../types";
 import { useConsole } from "../lib/useConsole";
 import { clock } from "../lib/format";
@@ -70,11 +70,15 @@ export function Console({ transport, link, onRecordings }: ConsoleProps) {
 
   const stageOfPhase = STAGE_OF[phase];
   const compare = link.view === "compare";
+  // A link to the results opens them, also during a mission. Later the review opens on the mission.
+  const [toResults, setToResults] = useState(link.view === "results");
+  if (toResults && stage !== "review") setToResults(false);
   useEffect(() => {
     if (!scenario) return;
     setStage((now) => {
+      if (link.view === "results" && now === "review") return now;
       if (stageOfPhase === "operate") return (compare || now === "compare") && scenario.rival ? "compare" : "operate";
-      return link.view === "results" && now === "review" ? now : stageOfPhase;
+      return stageOfPhase;
     });
     if (stageOfPhase === "brief") {
       setSelected(null);
@@ -91,6 +95,22 @@ export function Console({ transport, link, onRecordings }: ConsoleProps) {
     () => send({ type: "SIM_CONTROL", action: phase === "running" ? "pause" : "play" }),
     [phase, send],
   );
+  // Space plays and pauses, also straight after a click on a button. A button reached with Tab keeps its Space.
+  const clicked = useRef<Element | null>(null);
+  useEffect(() => {
+    const onClick = (e: PointerEvent) => {
+      clicked.current = e.target instanceof Element ? e.target.closest("button, a, summary") : null;
+    };
+    const onFocus = (e: FocusEvent) => {
+      if (e.target !== clicked.current) clicked.current = null;
+    };
+    window.addEventListener("pointerdown", onClick);
+    window.addEventListener("focusin", onFocus);
+    return () => {
+      window.removeEventListener("pointerdown", onClick);
+      window.removeEventListener("focusin", onFocus);
+    };
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -102,11 +122,13 @@ export function Console({ transport, link, onRecordings }: ConsoleProps) {
       const typing = e.target instanceof HTMLElement && e.target.closest("input, textarea, select");
       if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "?") return setKeys((open) => !open);
-      const onControl = e.target instanceof HTMLElement && e.target.closest("button, a, summary");
+      const control = e.target instanceof HTMLElement ? e.target.closest<HTMLElement>("button, a, summary") : null;
+      const onControl = control !== null && control !== clicked.current;
       if (stageOfPhase !== "operate") return;
       const speed = SPEEDS[Number(e.key) - 1];
       if (e.key === " " && !onControl) {
         e.preventDefault();
+        control?.blur();
         togglePlay();
       } else if (speed !== undefined) send({ type: "SIM_CONTROL", action: "speed", speed });
     };
@@ -181,7 +203,7 @@ export function Console({ transport, link, onRecordings }: ConsoleProps) {
       )}
       {!scenario || !mission || !frame ? (
         stage === "review" ? (
-          <ReviewStage transport={transport} ended={false} />
+          <ReviewStage transport={transport} ended={false} evaluation />
         ) : (
           <BootStage
             progress={state.progress ?? "Waiting for the mission"}
@@ -212,7 +234,12 @@ export function Console({ transport, link, onRecordings }: ConsoleProps) {
           )}
         </>
       ) : stage === "review" ? (
-        <ReviewStage key={scenario.scenario_id} transport={transport} ended={phase === "ended"} />
+        <ReviewStage
+          key={scenario.scenario_id}
+          transport={transport}
+          ended={phase === "ended"}
+          evaluation={toResults}
+        />
       ) : (
         <>
           {stage === "operate" && <KpiLine kpis={frame.kpis} />}

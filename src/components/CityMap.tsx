@@ -17,7 +17,7 @@ export function CityMap({ tour = false, flat = false, ...map }: CityMapProps) {
   const [solid, setSolid] = useState(hasWebGl);
   if (flat || !solid) return <PlateMap {...map} />;
   return (
-    <Suspense fallback={<CityStill />}>
+    <Suspense fallback={<CityStill light={light && !isNight(map.scenario.family)} />}>
       <MumbaiMap
         key={`${map.scenario.zone}-${light}-${isNight(map.scenario.family)}`}
         {...map}

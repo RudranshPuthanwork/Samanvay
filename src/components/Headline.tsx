@@ -14,8 +14,7 @@ export function Headline() {
 }
 
 /** A still of the city, until the 3D map is ready. */
-export function CityStill() {
-  const light = useLight();
+export function CityStill({ light }: { light: boolean }) {
   return (
     <img
       src={light ? "/city.webp" : "/city-dark.webp"}
@@ -32,6 +31,7 @@ interface BootStageProps {
 
 /** The first screen while Python starts in the browser, which takes a few seconds. */
 export function BootStage({ progress, onRecordings }: BootStageProps) {
+  const light = useLight();
   return (
     <main className="flex min-h-0 flex-1">
       <section className="w-[34%] min-w-[430px] max-w-[580px] shrink-0 border-r border-rule bg-surface p-7">
@@ -47,7 +47,7 @@ export function BootStage({ progress, onRecordings }: BootStageProps) {
         )}
       </section>
       <div className="relative min-w-0 flex-1">
-        <CityStill />
+        <CityStill light={light} />
       </div>
     </main>
   );

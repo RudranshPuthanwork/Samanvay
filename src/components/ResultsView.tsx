@@ -11,6 +11,13 @@ const MET = {
   null: ["no target", "text-ink-3"],
 } as const;
 
+/** A result for each kind of disaster, "F1 +2.36 [...], F2 ...", as one line for each, with its name. */
+const byFamily = (result: string, families: { id: string; name: string }[]) =>
+  result.split(/, (?=F\d )/).map((part) => {
+    const family = families.find((f) => part.startsWith(`${f.id} `));
+    return family ? `${family.name} ${part.slice(family.id.length + 1)}` : part;
+  });
+
 function How({ children }: { children: React.ReactNode }) {
   return (
     <details className="mt-3 text-sm text-ink-2">
@@ -62,7 +69,13 @@ export function ResultsView() {
                 <tr key={row.n} className="align-top">
                   <td>{row.measure}</td>
                   <td>{row.target}</td>
-                  <td className="figure">{row.result}</td>
+                  <td className="figure">
+                    {byFamily(row.result, evidence.families).map((line) => (
+                      <span key={line} className="block">
+                        {line}
+                      </span>
+                    ))}
+                  </td>
                   <td className={`whitespace-nowrap ${colour}`}>{word}</td>
                 </tr>
               );

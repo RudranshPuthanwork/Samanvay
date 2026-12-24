@@ -14,6 +14,27 @@ function ticks(low: number, high: number): number[] {
   return [0, 0.5, 1].map((share) => low + share * (high - low));
 }
 
+/** Where the number of each point goes: the first of four corners that no other point or number has taken. */
+function numberPlaces(points: { cx: number; cy: number }[]): { x: number; y: number }[] {
+  const taken: { x: number; y: number }[] = [];
+  for (const { cx, cy } of points) {
+    const corners = [
+      { x: cx + 12, y: cy - 9 },
+      { x: cx + 12, y: cy + 21 },
+      { x: cx - 22, y: cy - 9 },
+      { x: cx - 22, y: cy + 21 },
+    ];
+    const free = corners.find(
+      (c) =>
+        c.x > PAD.left - 4 &&
+        taken.every((t) => Math.abs(t.x - c.x) > 12 || Math.abs(t.y - c.y) > 15) &&
+        points.every((p) => Math.abs(p.cx - c.x - 5) > 11 || Math.abs(p.cy - c.y + 6) > 12),
+    );
+    taken.push(free ?? { x: cx + 12 + 14 * taken.length, y: cy - 9 });
+  }
+  return taken;
+}
+
 /** Each option as a point: right is riskier for the agents, up is more expected aid. */
 export function ParetoChart({ options, selected, onSelect }: ParetoChartProps) {
   const risks = options.flatMap((o) => o.p_agent_loss_ci95);
@@ -24,6 +45,8 @@ export function ParetoChart({ options, selected, onSelect }: ParetoChartProps) {
   const highAid = Math.max(...aids) + 0.15 * spread;
   const x = (risk: number) => PAD.left + (risk / maxRisk) * (W - PAD.left - PAD.right);
   const y = (aid: number) => H - PAD.bottom - ((aid - lowAid) / (highAid - lowAid)) * (H - PAD.top - PAD.bottom);
+  const points = options.map((o) => ({ cx: x(o.p_agent_loss), cy: y(o.esa_mean) }));
+  const numbers = numberPlaces(points);
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
@@ -76,7 +99,7 @@ export function ParetoChart({ options, selected, onSelect }: ParetoChartProps) {
             />
             <line x1={cx} x2={cx} y1={y(o.esa_ci95[0])} y2={y(o.esa_ci95[1])} />
             <rect x={cx - 7} y={cy - 7} width={14} height={14} />
-            <text x={cx + 12} y={cy - 9} stroke="none" fontSize={16} fontWeight={600} className="figure">
+            <text x={numbers[i]?.x} y={numbers[i]?.y} stroke="none" fontSize={16} fontWeight={600} className="figure">
               {i + 1}
             </text>
           </g>

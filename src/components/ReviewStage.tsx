@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { PlannerResult, Report } from "../types";
 import type { Transport } from "../lib/transport";
 import { TAG_COLOUR, agentName, clock, plain, unbroken } from "../lib/format";
+import { TimeOnce } from "./TimeOnce";
 import { RescueChart } from "./RescueChart";
 import { ResultsView } from "./ResultsView";
 
@@ -9,9 +10,15 @@ type Loaded = { report: Report } | { failure: string } | null;
 
 const at = (t: number | null) => (t === null ? <span className="font-sans text-ink-3">never</span> : clock(t));
 
+interface ReviewStageProps {
+  transport: Transport;
+  ended: boolean;
+  evaluation: boolean; // Open on the evaluation, also when a mission has ended
+}
+
 /** What happened in this mission, and what all the evaluated missions say. */
-export function ReviewStage({ transport, ended }: { transport: Transport; ended: boolean }) {
-  const [page, setPage] = useState<"mission" | "evaluation">(ended ? "mission" : "evaluation");
+export function ReviewStage({ transport, ended, evaluation }: ReviewStageProps) {
+  const [page, setPage] = useState<"mission" | "evaluation">(ended && !evaluation ? "mission" : "evaluation");
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <nav aria-label="Review" className="flex h-12 shrink-0 items-center gap-1 border-b border-rule bg-surface px-4">
@@ -153,7 +160,7 @@ function Debrief({ transport }: { transport: Transport }) {
                 <td className="figure">{s.cell.join(", ")}</td>
                 <td className="figure text-right">{at(s.detected_t)}</td>
                 <td className="figure text-right">{at(s.aided_t)}</td>
-                <td className="figure">{s.aided_by}</td>
+                <td>{s.aided_by && agentName(s.aided_by)}</td>
               </tr>
             ))}
           </tbody>
@@ -193,9 +200,14 @@ function Debrief({ transport }: { transport: Transport }) {
           Decisions <span className="figure text-ink-3">{report.decisions.length}</span>
         </h3>
         <ol tabIndex={0} aria-label="Decisions" className="min-h-0 flex-1 overflow-y-auto border-t border-rule pr-6">
-          {report.decisions.map((d) => (
-            <li key={d.id} className="grid grid-cols-[56px_1fr] gap-2 border-b border-rule py-3 text-sm">
-              <span className="figure text-ink-3">{clock(d.t)}</span>
+          {report.decisions.map((d, i) => (
+            <li
+              key={d.id}
+              className={`grid grid-cols-[56px_1fr] gap-2 py-2.5 text-sm ${
+                i > 0 && clock(d.t) !== clock(report.decisions[i - 1]?.t ?? 0) ? "border-t border-rule" : ""
+              }`}
+            >
+              <TimeOnce t={d.t} before={report.decisions[i - 1]?.t} />
               <span>
                 {unbroken(d.explanation)}
                 <span className="block text-xs text-ink-3">

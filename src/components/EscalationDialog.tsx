@@ -55,7 +55,7 @@ export function EscalationDialog({ escalation, t, onChoose, onPreview }: Escalat
         </p>
       </div>
       <p className="mt-2 text-sm text-ink-2">{unbroken(escalation.trigger_reason)}</p>
-      <div className="my-2 max-w-[520px]">
+      <div className="my-2 max-w-[520px] [@media(max-height:800px)]:order-1">
         <ParetoChart options={options} selected={selected} onSelect={setSelected} />
       </div>
       <div
@@ -64,7 +64,7 @@ export function EscalationDialog({ escalation, t, onChoose, onPreview }: Escalat
         tabIndex={0}
         aria-label="Plans"
         aria-activedescendant={option ? `option-${option.id}` : undefined}
-        className="border-y border-rule"
+        className="border-y border-rule [@media(max-height:800px)]:mt-3"
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") move(1);
           else if (e.key === "ArrowUp") move(-1);
@@ -85,22 +85,24 @@ export function EscalationDialog({ escalation, t, onChoose, onPreview }: Escalat
               i === selected ? "border-l-accent bg-surface-raised" : "border-l-transparent hover:bg-surface-raised"
             }`}
           >
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="text-base font-semibold">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <span className="whitespace-nowrap text-base font-semibold">
                 <span className="figure text-ink-3">{i + 1}</span> {o.title}
-                {o.is_default && <span className="font-normal text-ink-3"> (default)</span>}
               </span>
               <span className="whitespace-nowrap text-xs text-ink-3">
-                aid <span className="figure text-base font-medium text-ink">{o.esa_mean.toFixed(2)}</span>, loss{" "}
-                <span className="figure text-base font-medium text-ink">{percent(o.p_agent_loss)}</span>, rescue failure{" "}
-                <span className="figure text-base font-medium text-ink">{percent(o.p_p1_fail)}</span>
+                aid <span className="figure text-sm font-semibold text-ink">{o.esa_mean.toFixed(2)}</span>, loss{" "}
+                <span className="figure text-sm font-semibold text-ink">{percent(o.p_agent_loss)}</span>, rescue failure{" "}
+                <span className="figure text-sm font-semibold text-ink">{percent(o.p_p1_fail)}</span>
               </span>
             </div>
-            <p className="mt-1 text-sm text-ink-2">{o.tradeoff_summary}</p>
+            <p className="mt-1 text-sm text-ink-2">
+              {o.is_default && <span className="font-medium text-ink">The default. </span>}
+              {o.tradeoff_summary}
+            </p>
           </div>
         ))}
       </div>
-      <div className="sticky bottom-0 mt-auto flex items-center justify-between gap-3 bg-surface pb-4 pt-3">
+      <div className="sticky bottom-0 order-2 mt-auto flex items-center justify-between gap-3 bg-surface pb-4 pt-3">
         <span className="text-xs text-ink-3">
           Arrow keys move, Enter chooses. The map shows the routes of the marked plan
           {option && option.losses.length > 0 && (

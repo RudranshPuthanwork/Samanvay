@@ -13,7 +13,9 @@ Updated 23 December 2026, on branch `feat/m0-honest-mission`.
 - Console, redesigned on 24 December (DESIGN.md): 3D first screen, Brief, Operate, Compare, Review, walkthrough, scenario lab, results, shared links, keyboard sheet, light theme (default) and graphite dark theme
 - Every control used by hand-written script in the running app on 24 December: 24 disaster and area pairs, tour, four rivals, lab, links, recordings. Five faults found and fixed (closing a zone and a B3 link crashed in the browser, no start after the lab, hidden scale bar, overlapping chart labels)
 - Movement on the map (DESIGN.md 6.0): shades, flowing routes, radio, wind, scans, deliveries, aftershocks, a night map, orbit and chase cameras, and a rescue timeline in the review
-- Closed zones follow the winding rule, so an outline that crosses itself closes all it goes round. The evaluation never closes a zone. At commit 723aa9c, 118 of 118 repeated missions gave the registered results
+- Closed zones follow the winding rule, so an outline that crosses itself closes all it goes round. The evaluation never closes a zone. At commit 50dbbf7, 118 of 118 repeated missions gave the registered results
+- Map labels that move apart, a map without deck.gl transitions (they stalled the graphics card), and a link to the results that works during a mission. On an Intel Iris Xe laptop the version before this ran at about 50 pictures a second with a fire on screen. This one is not measured there yet
+- `npm audit` lists `image-size`, through `@deck.gl/mesh-layers`. Only the command line tool of `texture-compressor` uses it, and it is not in the built app
 - New agent types declared as data, with the inspection crawler as the example
 - Website version: the same Python in the browser, recorded missions on phones, the headers of `vercel.json` applied by the local test server
 - Case study with eight figures that run the planner's code

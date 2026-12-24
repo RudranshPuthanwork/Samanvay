@@ -238,6 +238,34 @@ input[type="checkbox"]:checked {
   border-color: var(--color-accent);
 }
 
+select.field {
+  appearance: none;
+  padding-right: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%237a848f' stroke-width='1.6'/%3E%3C/svg%3E");
+  background-position: right 10px center;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::before {
+  content: "+";
+  width: 12px;
+  font-weight: 500;
+  color: var(--color-accent);
+}
+details[open] > summary::before {
+  content: "\2212";
+}
+
 input[type="range"] {
   appearance: none;
   height: 20px;

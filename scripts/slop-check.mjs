@@ -215,7 +215,11 @@ for (const file of allFilesToScan) {
     if (cleanLine.includes("drop-shadow")) {
       addViolation(file, lineNum, "Banned drop-shadow", line);
     }
-    if (cleanLine.includes("backdrop-filter") || cleanLine.includes("backdrop-blur") || /\bblur\(/.test(cleanLine)) {
+    if (
+      cleanLine.includes("backdrop-filter") ||
+      cleanLine.includes("backdrop-blur") ||
+      /\bblur\((?!\))/.test(cleanLine)
+    ) {
       addViolation(file, lineNum, "Banned backdrop-filter or blur", line);
     }
 

@@ -272,8 +272,14 @@ The camera flies in when a map opens. `Orbit` turns slowly and stops at a touch.
 flies behind the chosen agent. Movement in the interface is short: a figure that changed is blue
 for a second, a chart grows from its axis, the question slides in.
 
-The map draws up to 30 pictures a second. When a computer is late too often it goes to 20, then to
-10 without wind and glints, then it stands still. With reduced motion nothing moves at all.
+Agents move with every picture of the screen, up to 60 a second. Smoke, wind and light are drawn 30
+times. When a computer is late too often the map goes to 30, 20, then 10 without wind and glints,
+then it stands still. After ten good seconds it tries the faster pace again, three times at most. With reduced
+motion nothing moves at all. No layer uses the transitions of deck.gl: they make the graphics card
+stop and send data back, many times a second.
+
+Labels never cover each other. The one nearest to the viewer keeps its place and the others slide up
+(`src/map/labels.ts`). A list shows a time only where it changes, as a timetable does.
 
 ### 6.1 Terrain
 

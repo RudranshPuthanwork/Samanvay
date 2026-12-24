@@ -337,7 +337,7 @@ export function LabPanel({ plan, onPlan, tool, onTool, marked, agents, onLoad }:
           )}
           {event?.needs === "cell" && (
             <span className="text-xs text-ink-3">
-              {marked ? `on the last cell clicked, ${marked.join(", ")}` : "click a cell on the map first"}
+              {marked ? `at cell ${marked.join(", ")}` : "click a cell on the map first"}
             </span>
           )}
           <button type="button" className="button" disabled={event?.needs === "cell" && !marked} onClick={addEvent}>

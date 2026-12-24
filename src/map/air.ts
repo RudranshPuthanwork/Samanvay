@@ -50,26 +50,26 @@ export function smokePuffs(grid: Grid, fire: Cell | null, [thick, thin]: [Rgb, R
   return puffs.length <= MOST ? puffs : puffs.sort((p, q) => q.colour[3] - p.colour[3]).slice(0, MOST);
 }
 
-const FLAMES = 16;
+const FLAMES = 18;
 
-/** Flames over the burning cell. Drawn as light, so they add up. */
+/** Flames over the burning cell. Each one leaps up, thins and goes out. */
 export function flames(fire: Cell, strength: number, time: number): Puff[] {
   return Array.from({ length: FLAMES }, (_, i) => {
-    const [a, b, speed] = [scatter(i, 1, 1), scatter(i, 2, 2), 0.5 + 0.7 * scatter(i, 3, 3)];
-    const rise = (time * speed + a) % 1;
-    const spread = 1.5 * (1 - 0.6 * rise);
+    const [a, b, speed] = [scatter(i, 1, 1), scatter(i, 2, 2), 0.7 + 0.8 * scatter(i, 3, 3)];
+    const age = (time * speed + scatter(i, 4, 4)) % 1;
+    const size = (13 + 15 * scatter(i, 5, 5)) * (0.6 + 0.6 * strength) * (0.55 + 0.75 * Math.sin(Math.PI * age ** 0.7));
     return {
-      cell: [fire[0] + 0.5 + (a - 0.5) * spread * 2, fire[1] + 0.5 + (b - 0.5) * spread * 2],
-      height: 3 + 30 * rise * strength,
-      size: (20 - 11 * rise) * (0.7 + 0.5 * strength),
-      colour: [255, Math.round(190 - 120 * rise), Math.round(80 - 60 * rise), Math.round(190 * (1 - rise))],
+      cell: [fire[0] + 0.5 + (a - 0.5) * 2.4, fire[1] + 0.5 + (b - 0.5) * 2.4],
+      height: size / 2 + 9 * age * strength,
+      size,
+      colour: [255, Math.round(178 - 92 * age), Math.round(66 - 36 * age), Math.round(225 * (1 - age ** 2))],
       phase: 0,
     };
   });
 }
 
-/** A round spot that fades to nothing, as an image for deck.gl. */
-export function softSpot(): string {
+/** A picture of white with the given cover, 0 to 1, for deck.gl to colour. */
+function picture(cover: (x: number, y: number) => number): string {
   const size = 128;
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -79,11 +79,28 @@ export function softSpot(): string {
     const image = ctx.createImageData(size, size);
     for (let y = 0; y < size; y += 1) {
       for (let x = 0; x < size; x += 1) {
-        const far = Math.min(1, Math.hypot(x - size / 2 + 0.5, y - size / 2 + 0.5) / (size / 2));
-        image.data.set([255, 255, 255, Math.round(255 * (1 - far) ** 2 * (1 + 2 * far))], 4 * (y * size + x));
+        const alpha = cover((2 * x + 1) / size - 1, (2 * y + 1) / size - 1);
+        image.data.set([255, 255, 255, Math.round(255 * Math.max(0, alpha))], 4 * (y * size + x));
       }
     }
     ctx.putImageData(image, 0, 0);
   }
   return canvas.toDataURL();
 }
+
+/** A round spot that fades to nothing. */
+export const softSpot = () =>
+  picture((x, y) => {
+    const far = Math.min(1, Math.hypot(x, y));
+    return (1 - far) ** 2 * (1 + 2 * far);
+  });
+
+/** One tongue of a flame: wide and round at the bottom, a point at the top. */
+export const tongue = () =>
+  picture((x, y) => {
+    const up = (1 - y) / 2; // 0 at the bottom of the picture
+    const half = 0.62 * Math.sin(Math.PI * up ** 0.55) ** 0.9 * (1 - 0.35 * up);
+    if (half <= 0.01) return 0;
+    const across = Math.abs(x - 0.12 * Math.sin(5 * up)) / half;
+    return across >= 1 ? 0 : Math.min(1, 2.2 * (1 - across)) * Math.min(1, 6 * up) * (1 - 0.45 * up);
+  });

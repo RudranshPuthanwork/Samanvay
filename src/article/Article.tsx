@@ -13,7 +13,7 @@ import { VerdictChart } from "./VerdictChart";
 import type { Openings } from "./openings";
 
 const SECTIONS = [
-  ["question", "Which decisions should a machine take alone?"],
+  ["question", "Arithmetic, and judgement"],
   ["belief", "The planner only knows what it has been told"],
   ["auction", "Rescues go to the rover that would be missed most"],
   ["futures", "Compare plans under the same luck"],
@@ -121,6 +121,18 @@ export function Article() {
         The figures run the planner&apos;s own Python code in this page. It loads, about{" "}
         <span className="figure">24 MB</span>, when you first change something.
       </p>
+      <div className="article-picture">
+        <img
+          src={light ? "/mission.webp" : "/mission-dark.webp"}
+          width={1080}
+          height={560}
+          alt="Vile Parle West in 3D during a simulated earthquake. Fallen blocks are brown, smoke rises from a fire, survivors are marked, and the routes of one plan run between the blocks."
+        />
+        <p>
+          Vile Parle West, two and a half minutes into a simulated earthquake. The planner has stopped to ask which of
+          two plans to use.
+        </p>
+      </div>
       {typeof openings === "string" && <p role="alert">{openings}</p>}
 
       <Section id="question">

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { DecisionRecord, SimEvent } from "../types";
-import { TAG_COLOUR, clock, originName, plain, unbroken } from "../lib/format";
+import { TimeOnce } from "./TimeOnce";
+import { TAG_COLOUR, originName, plain, unbroken } from "../lib/format";
 
 type Row = { key: string; t: number } & ({ decision: DecisionRecord } | { event: SimEvent });
 
@@ -50,7 +51,7 @@ export function MissionLog({ decisions, events, selected, onSelect, onEvent }: M
       </div>
       <ul className="min-h-0 flex-1 overflow-y-auto text-sm">
         {rows.length === 0 && <li className="p-4 text-ink-3">Nothing logged yet</li>}
-        {rows.map((row) => {
+        {rows.map((row, i) => {
           const isDecision = "decision" in row;
           return (
             <li key={row.key} className="new-row border-b border-rule">
@@ -61,7 +62,7 @@ export function MissionLog({ decisions, events, selected, onSelect, onEvent }: M
                   isDecision && selected === row.decision.id ? "bg-surface-raised" : ""
                 }`}
               >
-                <span className="figure text-ink-3">{clock(row.t)}</span>
+                <TimeOnce t={row.t} before={rows[i - 1]?.t} />
                 {isDecision ? (
                   <span>
                     <span className="text-sm leading-snug text-ink">{unbroken(row.decision.explanation)}</span>

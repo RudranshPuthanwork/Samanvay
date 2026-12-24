@@ -17,6 +17,9 @@ npm run build
 ```
 
 `npm run test:e2e` runs the browser tests against the website build (`npm run build:site` first).
+They use the browser that `npx playwright install chromium` fetches. To use one that is already installed,
+set `CHROMIUM` to its path, for example in PowerShell
+`$env:CHROMIUM = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"`.
 
 ## Rules that the checks enforce
 

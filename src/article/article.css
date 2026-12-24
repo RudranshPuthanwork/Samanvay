@@ -63,3 +63,18 @@
   border: 1px solid var(--color-rule);
   background-color: var(--color-surface);
 }
+
+.article-picture {
+  margin: 36px auto 0;
+}
+.article-picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--color-rule);
+}
+.article-picture p {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--color-ink-3);
+}
