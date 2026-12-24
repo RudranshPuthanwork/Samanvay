@@ -136,6 +136,15 @@ export const ROTORS: Record<"scout" | "cargo" | "relay", Model> = {
 export type Flyer = keyof typeof ROTORS;
 export const isFlyer = (symbol: Symbol): symbol is Flyer => symbol in ROTORS;
 
+/** The aid kit that a drone lets down: a crate on lines under a flat canopy. */
+export const PARCEL: Model = new Builder()
+  .box([0, 0, 2.5], [5, 5, 5], 1)
+  .box([0, 0, 2.5], [5.2, 1.2, 5.2], DARK)
+  .box([2.2, 0, 8], [0.25, 0.25, 7], MID)
+  .box([-2.2, 0, 8], [0.25, 0.25, 7], MID)
+  .barrel([0, 0, 11], 5.5, 2.5, 2.4, 1, 12)
+  .build();
+
 /** What a scout's camera sees: a pyramid from the drone to a square of 1 by 1 on the ground, 1 high. */
 export const VIEW: Model = (() => {
   const corners: Vec[] = [

@@ -381,6 +381,7 @@ export interface MapProps {
   focus: Cell | null;
   picking: boolean;
   pins?: Pin[];
+  events?: SimEvent[]; // To show an aftershock as it happens
   glideMs: number;
   onCell: (cell: Cell) => void;
   onHover: (cell: Cell | null) => void;

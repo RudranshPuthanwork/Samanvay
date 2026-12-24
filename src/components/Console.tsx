@@ -248,6 +248,7 @@ export function Console({ transport, link, onRecordings }: ConsoleProps) {
                 race={state.race}
                 duration={mission.duration_s}
                 decisions={state.decisions}
+                events={state.events}
                 selected={selected}
                 preview={preview}
                 draft={action?.kind === "no_fly" ? action.corners : []}

@@ -19,6 +19,8 @@ export interface Palette {
   standing: [string, string]; // From a low block to a tower
   fallen: [string, string];
   roof: string;
+  cast: [...Rgb, number];
+  windows: Rgb | null; // Lit windows, at night only
   water: string;
   shore: string;
   smoke: [Rgb, Rgb]; // Thick, thin
@@ -32,6 +34,7 @@ export interface Palette {
     road: string;
     blocks: [string, string, string]; // At 0, 40 and 90 m
     shade: number; // How much darker the far side of a block is
+    cast: string;
     sky: string;
     horizon: string;
     haze: string;
@@ -62,6 +65,8 @@ const DARK: Palette = {
   standing: ["#666F7A", "#C6CCD3"],
   fallen: ["#98714F", "#5A4738"],
   roof: "#E4E8EC",
+  cast: [4, 6, 9, 150],
+  windows: null,
   water: "#36688C",
   shore: "#8FB6D3",
   smoke: [
@@ -84,6 +89,7 @@ const DARK: Palette = {
     road: "#4B535D",
     blocks: ["#2A2F35", "#424A53", "#626C77"],
     shade: 0.42,
+    cast: "#121417",
     sky: "#111316",
     horizon: "#39414A",
     haze: "#23282E",
@@ -114,6 +120,8 @@ const LIGHT: Palette = {
   standing: ["#9FB2C6", "#6E8AA8"],
   fallen: ["#B79275", "#8A6A54"],
   roof: "#4C5A68",
+  cast: [34, 48, 66, 92],
+  windows: null,
   water: "#7FB0D4",
   shore: "#3F78A5",
   smoke: [
@@ -136,13 +144,26 @@ const LIGHT: Palette = {
     road: "#FFFFFF",
     blocks: ["#E6E9EC", "#DCE1E5", "#CCD3DA"],
     shade: 0.2,
+    cast: "#CBD3DB",
     sky: "#C9DAE8",
     horizon: "#F1F4F6",
     haze: "#E8EDF1",
   },
 };
 
-export const paletteOf = (light: boolean): Palette => (light ? LIGHT : DARK);
+/** The dark map with the lights on, for a disaster at night. */
+const NIGHT: Palette = {
+  ...DARK,
+  standing: ["#3B444F", "#6B7682"],
+  fallen: ["#7A5B42", "#4A3A2F"],
+  roof: "#8A95A1",
+  windows: [255, 206, 132],
+};
+
+export const paletteOf = (light: boolean, night = false): Palette => (night ? NIGHT : light ? LIGHT : DARK);
+
+/** The disaster that happens after dark. Its map is dark in both themes. */
+export const isNight = (family: string): boolean => family === "F4";
 
 export const agentColour = (palette: Palette, id: string): string => palette.agents[id] ?? palette.ink;
 

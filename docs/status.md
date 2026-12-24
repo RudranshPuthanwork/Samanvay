@@ -12,12 +12,14 @@ Updated 23 December 2026, on branch `feat/m0-honest-mission`.
 - Decision records with checked explanations, signed run log, `verify-log`, `replay`, `doctor`, `keygen`
 - Console, redesigned on 24 December (DESIGN.md): 3D first screen, Brief, Operate, Compare, Review, walkthrough, scenario lab, results, shared links, keyboard sheet, light theme (default) and graphite dark theme
 - Every control used by hand-written script in the running app on 24 December: 24 disaster and area pairs, tour, four rivals, lab, links, recordings. Five faults found and fixed (closing a zone and a B3 link crashed in the browser, no start after the lab, hidden scale bar, overlapping chart labels)
+- Movement on the map (DESIGN.md 6.0): shades, flowing routes, radio, wind, scans, deliveries, aftershocks, a night map, orbit and chase cameras, and a rescue timeline in the review
+- Closed zones follow the winding rule, so an outline that crosses itself closes all it goes round. The evaluation never closes a zone. At commit 723aa9c, 118 of 118 repeated missions gave the registered results
 - New agent types declared as data, with the inspection crawler as the example
 - Website version: the same Python in the browser, recorded missions on phones, the headers of `vercel.json` applied by the local test server
 - Case study with eight figures that run the planner's code
 - Evaluation: four baselines, two alternative rules for asking, targets written first, run registry, statistics, results view
 - Technical report built from the registry
-- Import rules, strict typing, lint, design gate, 10 browser tests with accessibility checks
+- Import rules, strict typing, lint, design gate, 13 browser tests with accessibility checks
 
 - Windows: all Python and console tests, `doctor`, a full mission with replay, and both builds on the owner's laptop. A full mission in Bandra (seed 7) ends in the same decision hash there and on Linux
 - Evaluation finished: 4,350 missions, no errors, 8 of 11 judged targets met. Missed: agents lost, questions worth asking, seconds in dense smoke (143 of 144 s are drones that had already failed)

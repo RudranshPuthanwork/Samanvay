@@ -60,6 +60,7 @@ export function OperateStage(props: OperateStageProps) {
             onAction={props.onAction}
             onSelect={onSelect}
             send={send}
+            events={state.events}
           />
         </Panel>
       </div>

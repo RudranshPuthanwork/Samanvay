@@ -3,6 +3,7 @@ import type { MapProps } from "../types";
 import { MumbaiMap, hasWebGl } from "../map/city";
 import { useLight } from "../lib/theme";
 import { CityStill } from "./Headline";
+import { isNight } from "../map/palette";
 import { PlateMap } from "./PlateMap";
 
 interface CityMapProps extends MapProps {
@@ -18,7 +19,7 @@ export function CityMap({ tour = false, flat = false, ...map }: CityMapProps) {
   return (
     <Suspense fallback={<CityStill />}>
       <MumbaiMap
-        key={`${map.scenario.zone}-${light}`}
+        key={`${map.scenario.zone}-${light}-${isNight(map.scenario.family)}`}
         {...map}
         camera="oblique"
         follow={false}

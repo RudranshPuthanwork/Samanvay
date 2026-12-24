@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Cell, DecisionRecord, Frame, MapLayers, Preview, Rival, Scenario } from "../types";
+import type { Cell, DecisionRecord, Frame, MapLayers, Preview, Rival, Scenario, SimEvent } from "../types";
 import type { RacePoint } from "../lib/useConsole";
 import { TAG_COLOUR, clock, compass, unbroken } from "../lib/format";
 import { hasWebGl } from "../map/city";
@@ -45,6 +45,7 @@ interface CompareStageProps {
   preview: Preview | null;
   draft: Cell[];
   picking: boolean;
+  events: SimEvent[];
   glideMs: number;
   onCell: (cell: Cell) => void;
   onAgent: (id: string | null) => void;
@@ -84,6 +85,7 @@ export function CompareStage(props: CompareStageProps) {
                 focus={null}
                 picking={picking}
                 glideMs={props.glideMs}
+                events={props.events}
                 onCell={props.onCell}
                 onHover={nothing}
                 onAgent={props.onAgent}

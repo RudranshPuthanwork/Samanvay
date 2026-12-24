@@ -101,6 +101,29 @@ export function createMumbaiMapStyle(frame: [number, number][], { city }: Palett
         },
       },
       {
+        // The far city gets one flat shade, moved by the length that a low block throws.
+        id: "buildings_shade",
+        type: "fill",
+        source: "protomaps_mumbai",
+        "source-layer": "buildings",
+        minzoom: 14.5,
+        paint: {
+          "fill-color": city.cast,
+          "fill-opacity": ["interpolate", ["linear"], ["zoom"], 14.5, 0, 15.5, 1],
+          "fill-antialias": false,
+          "fill-translate-anchor": "map",
+          "fill-translate": [
+            "interpolate",
+            ["exponential", 2],
+            ["zoom"],
+            14.5,
+            ["literal", [2.6, -1.8]],
+            18.5,
+            ["literal", [42, -28]],
+          ],
+        },
+      },
+      {
         id: "buildings_extrusion",
         type: "fill-extrusion",
         source: "protomaps_mumbai",

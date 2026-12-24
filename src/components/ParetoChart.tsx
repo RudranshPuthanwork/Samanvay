@@ -65,9 +65,15 @@ export function ParetoChart({ options, selected, onSelect }: ParetoChartProps) {
             stroke={colour}
             fill={colour}
             onClick={() => onSelect(i)}
-            className="cursor-pointer"
+            className="cursor-pointer transition-colors duration-200"
           >
-            <line x1={x(o.p_agent_loss_ci95[0])} x2={x(Math.min(maxRisk, o.p_agent_loss_ci95[1]))} y1={cy} y2={cy} />
+            <line
+              x1={x(o.p_agent_loss_ci95[0])}
+              x2={x(Math.min(maxRisk, o.p_agent_loss_ci95[1]))}
+              y1={cy}
+              y2={cy}
+              className="draws"
+            />
             <line x1={cx} x2={cx} y1={y(o.esa_ci95[0])} y2={y(o.esa_ci95[1])} />
             <rect x={cx - 7} y={cy - 7} width={14} height={14} />
             <text x={cx + 12} y={cy - 9} stroke="none" fontSize={16} fontWeight={600} className="figure">

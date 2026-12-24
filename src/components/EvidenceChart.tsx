@@ -51,7 +51,14 @@ export function EvidenceChart({ groups, label }: { groups: ComparisonGroup[]; la
                     {row.name}
                   </text>
                   <g stroke={colour} strokeWidth={2}>
-                    <line x1={x(row.low)} x2={x(row.high)} y1={cy} y2={cy} />
+                    <line
+                      x1={x(row.low)}
+                      x2={x(row.high)}
+                      y1={cy}
+                      y2={cy}
+                      className="draws"
+                      style={{ animationDelay: `${35 * i}ms` }}
+                    />
                   </g>
                   <rect x={x(row.mean) - 4} y={cy - 4} width={8} height={8} fill={colour} />
                   <text className="figure" x={W} y={cy + 4} textAnchor="end" fill="var(--color-ink-2)">

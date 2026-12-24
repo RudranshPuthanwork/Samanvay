@@ -90,6 +90,7 @@ function Player({ transport }: { transport: Transport }) {
           focus={null}
           picking={false}
           glideMs={playing ? GLIDE_MS : 0}
+          events={events}
           onCell={nothing}
           onHover={nothing}
           onAgent={nothing}

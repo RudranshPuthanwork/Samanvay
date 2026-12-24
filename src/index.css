@@ -138,14 +138,51 @@ body,
     text-align: right;
   }
   .dialog {
-    animation: arrive 220ms cubic-bezier(0.2, 0, 0, 1);
+    animation: arrive 320ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  /* A figure that has just changed is blue for a moment */
+  .changed {
+    animation: changed 900ms ease-out;
+  }
+  .new-row {
+    animation: new-row 1200ms ease-out;
+  }
+  /* Bars and lines of a chart grow from the axis on the left */
+  .draws {
+    transform-box: fill-box;
+    transform-origin: left center;
+    animation: draws 700ms cubic-bezier(0.2, 0, 0, 1) backwards;
+  }
+  .shifts {
+    transition:
+      d 500ms cubic-bezier(0.2, 0, 0, 1),
+      transform 500ms cubic-bezier(0.2, 0, 0, 1),
+      fill 300ms;
+  }
+}
+
+@keyframes changed {
+  from {
+    color: var(--color-accent);
+  }
+}
+
+@keyframes new-row {
+  from {
+    background: var(--color-surface-raised);
+  }
+}
+
+@keyframes draws {
+  from {
+    transform: scaleX(0);
   }
 }
 
 @keyframes arrive {
   from {
     opacity: 0;
-    transform: translateX(24px);
+    transform: translateX(48px);
   }
 }
 

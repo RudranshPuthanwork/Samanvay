@@ -9,9 +9,11 @@ import type {
   MapProps,
   Preview,
   Scenario,
+  SimEvent,
 } from "../types";
 import { agentName, compass, percent } from "../lib/format";
 import { useLight } from "../lib/theme";
+import { isNight } from "../map/palette";
 import { PlateMap } from "./PlateMap";
 import type { Camera } from "./MumbaiMap";
 import { MumbaiMap, hasWebGl } from "../map/city";
@@ -47,10 +49,12 @@ interface MapPanelProps {
   onAction: (action: MapAction | null) => void;
   onSelect: (id: string | null) => void;
   send: (message: ClientMessage) => void;
+  events: SimEvent[];
 }
 
 export function MapPanel(props: MapPanelProps) {
-  const { frame, scenario, selected, trails, preview, focus, glideMs, action, onAction, onSelect, send } = props;
+  const { frame, scenario, selected, trails, preview, focus, glideMs, action, onAction, onSelect, send, events } =
+    props;
   const [failure, setFailure] = useState<string | null>(() =>
     hasWebGl() ? null : "This browser has no WebGL 2, so the flat map is shown.",
   );
@@ -58,6 +62,7 @@ export function MapPanel(props: MapPanelProps) {
   const [flat, setFlat] = useState(failure !== null);
   const [camera, setCamera] = useState<Camera>("oblique");
   const [follow, setFollow] = useState(false);
+  const [orbit, setOrbit] = useState(false);
   const [layers, setLayers] = useState<MapLayers>({
     belief: true,
     smoke: true,
@@ -114,6 +119,7 @@ export function MapPanel(props: MapPanelProps) {
     focus: cursor ?? focus,
     picking: action !== null,
     glideMs,
+    events,
     onCell: cellClicked,
     onHover: setHover,
     onAgent: (id) => {
@@ -152,6 +158,19 @@ export function MapPanel(props: MapPanelProps) {
         {!flat && camera !== "city" && (
           <button
             type="button"
+            aria-pressed={orbit && !follow}
+            className={`text-button ${orbit && !follow ? "is-on" : ""}`}
+            onClick={() => {
+              setOrbit((on) => !on || follow);
+              setFollow(false);
+            }}
+          >
+            Orbit
+          </button>
+        )}
+        {!flat && camera !== "city" && (
+          <button
+            type="button"
             aria-pressed={follow}
             disabled={selected === null}
             className={`text-button ${follow ? "is-on" : ""}`}
@@ -180,10 +199,11 @@ export function MapPanel(props: MapPanelProps) {
         ) : (
           <Suspense fallback={<p className="p-4 pt-20 text-sm text-ink-3">Loading the 3D map</p>}>
             <MumbaiMap
-              key={`${scenario.zone}-${light}`}
+              key={`${scenario.zone}-${light}-${isNight(scenario.family)}`}
               {...shared}
               camera={camera}
               follow={follow}
+              orbit={orbit && !follow}
               onFailure={(reason) => {
                 setFailure(`${reason}. The flat map is shown instead.`);
                 setFlat(true);

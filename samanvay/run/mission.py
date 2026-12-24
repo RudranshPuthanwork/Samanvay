@@ -91,18 +91,24 @@ class StepResult:
 
 
 def covers(polygon: list[Cell], cell: Cell) -> bool:
-    """Whether a cell is inside the outline or on it. Exact, and free of libraries the browser lacks."""
+    """Whether the outline goes round a cell, or over it. Exact, and free of libraries the browser lacks.
+
+    It counts how often the outline winds round the cell. An outline that crosses itself then
+    closes everything it goes round, such as both halves of an eight and the middle of a star.
+    """
     (ax, ay), (px, py) = polygon[0], cell
     if all((bx - ax) * (cy - ay) == (cx - ax) * (by - ay) for bx, by in polygon for cx, cy in polygon):
         return False  # The corners are on one line and enclose nothing
-    inside = False
+    winds = 0
     for (x1, y1), (x2, y2) in zip(polygon, [*polygon[1:], polygon[0]], strict=True):
         side = (x2 - x1) * (py - y1) - (px - x1) * (y2 - y1)
         if side == 0 and min(x1, x2) <= px <= max(x1, x2) and min(y1, y2) <= py <= max(y1, y2):
             return True
-        if (y1 > py) != (y2 > py) and (side > 0) == (y2 > y1):
-            inside = not inside
-    return inside
+        if y1 <= py < y2 and side > 0:
+            winds += 1
+        elif y2 <= py < y1 and side < 0:
+            winds -= 1
+    return winds != 0
 
 
 class Mission:

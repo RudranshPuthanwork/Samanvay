@@ -63,6 +63,8 @@ function Row({ plan, axis, chosen }: { plan: ForecastCandidate; axis: Axis; chos
         aria-label={`${planName(plan.plan_id)}: mean ${plan.esa_mean.toFixed(2)}, 95 % interval ${plan.esa_ci95[0].toFixed(2)} to ${plan.esa_ci95[1].toFixed(2)}`}
       >
         <path
+          className="shifts"
+          style={{ d: `path("${histogram(plan.esa_samples, axis)}")` }}
           d={histogram(plan.esa_samples, axis)}
           fill={chosen ? "var(--color-policy)" : "var(--color-rule-strong)"}
         />

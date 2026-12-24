@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { PlannerResult, Report } from "../types";
 import type { Transport } from "../lib/transport";
 import { TAG_COLOUR, agentName, clock, plain, unbroken } from "../lib/format";
+import { RescueChart } from "./RescueChart";
 import { ResultsView } from "./ResultsView";
 
 type Loaded = { report: Report } | { failure: string } | null;
@@ -129,6 +130,9 @@ function Debrief({ transport }: { transport: Transport }) {
             <p className="mt-1 text-xs text-ink-3">One mission is an example. The evaluation has the averages.</p>
           </>
         )}
+
+        <h3 className="mb-1 mt-8 text-xl font-semibold">Rescues over time</h3>
+        <RescueChart survivors={report.survivors} duration={report.duration_s} />
 
         <h3 className="mb-1 mt-8 text-xl font-semibold">Survivors</h3>
         <p className="mb-2 text-xs text-ink-3">The true positions, shown only now. The planner never had them.</p>

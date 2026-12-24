@@ -126,7 +126,7 @@ and the limit for drones are red, aided survivors are green, rubble is brown.
   the escalation modal, log rows, the canvas frame. Tailwind config zeroes every
   radius. The lint gate enforces it. Style `<input type="range">`, scrollbars
   and form controls explicitly so browser defaults do not bring corners back
-- **No shadows.** Depth comes from a 1 px rule and a one-step tonal change.
+- **No shadows in the interface.** (Blocks on the map throw a shade, section 6.) Depth comes from a 1 px rule and a one-step tonal change.
   The escalation dialog uses a 1 px `rule-strong` outline over a flat scrim
 - No glass, blur, translucency on chrome, frosted panels
 - No pills, avatars, circular badges, round status dots in interface chrome.
@@ -245,9 +245,35 @@ on one `<canvas>`, which is used when WebGL 2 is missing.
 - Buildings have their mapped outline and height. A part known to have fallen lowers and
   recolours them, and rubble is drawn as heaps
 - Survivors stand on tall beacons: amber for a report, red when confirmed, green when aided
-- Fire flickers and smoke drifts, at about 20 frames a second. Both stop by themselves on a slow
-  machine, and with reduced motion. They show the planner's smoke values and nothing more
+- Fire flickers and smoke drifts. They show the planner's smoke values and nothing more
 - Labels are names on solid blocks. Agents parked side by side alternate in height
+- Blocks throw a shade on the ground, drawn once into a picture (`src/map/shade.ts`). The sun is in
+  the south-west for the shade and for the lit walls
+- The earthquake at night has a dark map in both themes, with lit windows and warm searchlights.
+  Which windows are lit is decoration and says nothing about the mission
+
+### 6.0 Movement
+
+Everything that moves shows something the planner has said (`src/map/motion.ts`), and nothing moves
+for show in the interface round the map.
+
+| Movement | What it says |
+|---|---|
+| Dots along a route | Where the agent will go, and which way |
+| Dots along a radio link | This link is up |
+| A line over the ground below a scout | The square it is looking at |
+| Streaks over the area | Direction and strength of the wind |
+| A ring round a red beacon | This person was found and still waits |
+| One amber, red or green ring | A new report, a confirmed survivor, aid delivered |
+| A falling kit | A drone delivered, not the rover |
+| Rings from a cell, blocks that sink | An aftershock, and what the agents then report as fallen |
+
+The camera flies in when a map opens. `Orbit` turns slowly and stops at a touch. `Follow agent`
+flies behind the chosen agent. Movement in the interface is short: a figure that changed is blue
+for a second, a chart grows from its axis, the question slides in.
+
+The map draws up to 30 pictures a second. When a computer is late too often it goes to 20, then to
+10 without wind and glints, then it stands still. With reduced motion nothing moves at all.
 
 ### 6.1 Terrain
 

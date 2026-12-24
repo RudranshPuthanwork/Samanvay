@@ -53,7 +53,7 @@ export function MissionLog({ decisions, events, selected, onSelect, onEvent }: M
         {rows.map((row) => {
           const isDecision = "decision" in row;
           return (
-            <li key={row.key} className="border-b border-rule">
+            <li key={row.key} className="new-row border-b border-rule">
               <button
                 type="button"
                 onClick={() => (isDecision ? onSelect(row.decision) : onEvent(row.event))}

@@ -134,13 +134,29 @@ def test_an_ended_mission_cannot_be_moved_on(long_run: Recorded) -> None:
 
 
 def test_a_closed_zone_is_the_shape_that_was_drawn() -> None:
-    """The browser has no shapely, so the rule is written out. It has to give the same cells."""
+    """The browser has no shapely, so the rule is written out.
+
+    A plain outline gives the same cells as shapely. One that crosses itself never leaves a cell
+    open that the former rule, shapely's ``buffer(0)``, closed.
+    """
     rng = random.Random(3)
-    for _ in range(300):
-        corners = [(rng.randrange(14), rng.randrange(14)) for _ in range(rng.choice([3, 4, 5]))]
+    grid = list(itertools.product(range(14), range(14)))
+    crossed = 0
+    for _ in range(400):
+        corners = [(rng.randrange(14), rng.randrange(14)) for _ in range(rng.choice([3, 4, 5, 7]))]
         shape = Polygon(corners)
-        if not shape.is_valid:
-            continue
-        for cell in itertools.product(range(14), range(14)):
-            assert covers(corners, cell) == shape.intersects(Point(cell)), (corners, cell)
+        former = shape.buffer(0)
+        closed = {cell for cell in grid if covers(corners, cell)}
+        expected = {cell for cell in grid if former.intersects(Point(cell))}
+        crossed += not shape.is_valid
+        assert closed == expected if shape.is_valid else closed >= expected, corners
+    assert crossed > 100
     assert not covers([(1, 1), (3, 3), (5, 5)], (3, 3))
+
+
+def test_an_outline_that_crosses_itself_closes_all_it_goes_round() -> None:
+    eight = [(0, 0), (8, 8), (8, 0), (0, 8)]
+    assert covers(eight, (1, 4)) and covers(eight, (7, 4))
+    assert not covers(eight, (4, 1)) and not covers(eight, (4, 7))
+    star = [(10, 0), (16, 18), (0, 7), (20, 7), (4, 18)]
+    assert covers(star, (10, 10)), "the middle of a star"

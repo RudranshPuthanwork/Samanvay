@@ -1,14 +1,17 @@
 import type { KPIData } from "../types";
 import { clock } from "../lib/format";
+import { useCount } from "../lib/useCount";
 
 const NONE = "none yet";
 
 export function KpiLine({ kpis }: { kpis: KPIData }) {
+  const expected = useCount(kpis.expected_aid ?? 0);
+  const achieved = useCount(kpis.aid_achieved);
   const figures: { label: string; value: string; note?: string; alarm?: boolean; title: string }[] = [
     {
       label: "Expected aid",
-      value: kpis.expected_aid === null ? NONE : kpis.expected_aid.toFixed(2),
-      note: `achieved ${kpis.aid_achieved.toFixed(2)}`,
+      value: kpis.expected_aid === null ? NONE : expected.toFixed(2),
+      note: `achieved ${achieved.toFixed(2)}`,
       title:
         "Aid already delivered plus the forecast mean for the plan in use. Earlier and more urgent aid counts more.",
     },
@@ -47,10 +50,11 @@ export function KpiLine({ kpis }: { kpis: KPIData }) {
             <dt className="whitespace-nowrap text-xs text-ink-2">{label}</dt>
             <dd className="flex items-baseline gap-2 whitespace-nowrap">
               <span
+                key={label === "Expected aid" ? label : value}
                 className={
                   wordy
                     ? "text-xl leading-[36px] text-ink-3"
-                    : `figure text-2xl font-semibold leading-[36px] ${alarm ? "text-safety" : ""}`
+                    : `figure text-2xl font-semibold leading-[36px] ${label === "Expected aid" ? "" : "changed"} ${alarm ? "text-safety" : ""}`
                 }
               >
                 {value}
